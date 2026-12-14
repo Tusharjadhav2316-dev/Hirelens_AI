@@ -155,3 +155,15 @@
 | Agents | **Unchanged at 7** (1 Manager + 6 specialized). No new CrewAI agents. | `Sprint_10/Day_04.md` Decision Log entry |
 | Streaming events | **Unchanged at 9 types.** Voice/media state is client-local React state, not server events. | `Sprint_10/Day_09.md` Decision Log entry |
 | New env variables | `SPEECH_PROVIDER_API_KEY`, `SPEECH_PROVIDER` (server-side only; never exposed to the browser) | `Sprint_10/Day_05.md` |
+
+## Sprint 12 Additions (Proposed — not implemented)
+| Layer | Technology | Status |
+|---|---|---|
+| Job provider | **Adzuna** REST API (`app_id`/`app_key` query-string auth, server-side only) — chosen over JSearch and Arbeitnow; **India coverage and several parameters `NOT VERIFIED` until the Day 3 real-API test** | Proposed (`Sprint_12/02_Provider_Research_and_Decision.md`) |
+| Provider boundary | TypeScript `JobProviderAdapter` + `ProviderCapabilities` in `frontend/lib/jobs/` | Proposed |
+| Job endpoints | `/api/jobs/search`, `/api/jobs/saved`, `/api/jobs/applications`, `/api/jobs/migrate-local` (Next.js route handlers) | Proposed |
+| Job cache / quota | Firestore: `jobSearchCache`, `jobSearchBudget`, `users/{uid}/jobSearchUsage` | Proposed |
+| Matching | Existing `lib/jdMatcher.ts` `analyzeJobMatch` wrapped by `jobMatchAdapter` | Proposed wrapper over **existing** engine |
+| Interview engine | Extended `agent-service/crew/interview_manager.py`, new `crew/interview_strategies/`, `tools/aptitude_generators/`, new FastAPI routes `/interview/plan|evaluate|follow-up|report` (internal JWT) | Proposed |
+| Interview endpoints | `/api/interview/session/{id}/answer|complete` (+ GET/DELETE) | Proposed |
+| New dependencies | **None planned** (zod, Firebase Admin, FastAPI, Pydantic already present) | — |

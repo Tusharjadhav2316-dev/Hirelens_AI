@@ -77,3 +77,12 @@ Every entry must include all fields in the template above. No exceptions — hal
 - **Cost control:** Per-request audio size/duration caps and TTS text-length caps, plus per-session call ceilings and the existing per-user daily `agentUsage` counter.
 - **Alternatives:** Browser Web Speech API (no key, no cost, but unreliable cross-browser `SpeechRecognition` support) — documented as a future fallback in `25_Backlog.md`.
 - **How to test in isolation:** call `/api/interview/tts` without a Firebase token and confirm `401`; with a valid token and `SPEECH_PROVIDER=null`, confirm a clean "not configured" response rather than an error.
+
+### Adzuna Job Search API (Sprint 12 — Not Yet Provisioned)
+- **Purpose:** Backs the Job Search page's live listings through `frontend/lib/jobs/AdzunaAdapter.ts` *(proposed)*.
+- **Status:** **No credentials exist; no real API call has been made.** Plan, quota and terms facts are in `Sprint_12/02_Provider_Research_and_Decision.md` with per-fact verification labels.
+- **Verified from official docs at audit time (re-verify Day 1):** default limits 25 requests/min, 250/day, 1,000/week, 2,500/month; listing display requires Adzuna attribution; descriptions are snippets; `redirect_url` is an Adzuna redirect page. **Not verified:** credit-card requirement, India coverage, caching/storage limits, commercial-use applicability.
+- **Env variables (server-only — never `NEXT_PUBLIC_*`; placeholders only):** `JOB_PROVIDER=adzuna`, `ADZUNA_APP_ID=your_app_id_here`, `ADZUNA_APP_KEY=your_app_key_here`, `ADZUNA_COUNTRY=in`, `ADZUNA_DAILY_BUDGET=225`, `JOB_CACHE_TTL_SECONDS=21600`, `JOB_SEARCH_USER_DAILY_LIMIT=30`.
+- **Security note:** Adzuna passes credentials in the **query string**; any logged URL leaks them — logging must go through the redacting logger.
+- **Interview engine variables (proposed):** `TRAINER_DAILY_CALL_LIMIT=120`, `INTERVIEW_ENGINE_V2`, `INTERVIEW_STRATEGIES_ENABLED`, `INTERVIEW_FOLLOWUPS_ENABLED`.
+- **How to test in isolation:** request `/api/jobs/search` without a token → 401; with a token and no env → `503 PROVIDER_NOT_CONFIGURED` and a body that names no variable or value.

@@ -1,5 +1,5 @@
 import React, { useState } from "react";
-import { X, Plus, Building2, MapPin, Calendar, Clock, Trash2, CheckCircle2 } from "lucide-react";
+import { X, Plus, Building2, Calendar, Clock, Trash2 } from "lucide-react";
 import { ApplicationRecord, ApplicationStatus } from "./JobTypes";
 
 interface TrackApplicationsDrawerProps {
@@ -36,8 +36,8 @@ export default function TrackApplicationsDrawer({
       jobId: `custom-${Date.now()}`,
       jobTitle: jobTitle.trim(),
       company: company.trim(),
-      location: location.trim() || "Remote",
-      salary: salary.trim() || "Competitive",
+      location: location.trim() || "Location unspecified",
+      salary: salary.trim() || "Salary unavailable",
       status,
       appliedDate: new Date().toLocaleDateString("en-US", {
         month: "short",
@@ -76,6 +76,7 @@ export default function TrackApplicationsDrawer({
           </div>
           <button
             onClick={onClose}
+            aria-label="Close application tracker"
             className="p-2 rounded-xl text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 transition cursor-pointer"
           >
             <X className="w-5 h-5" />
@@ -102,10 +103,12 @@ export default function TrackApplicationsDrawer({
                 New Application
               </h4>
               <div>
-                <label className="text-[11px] font-semibold text-slate-500 block mb-1">
+                <label htmlFor="tracker-job-title" className="text-[11px] font-semibold text-slate-500 block mb-1">
                   Job Title *
                 </label>
                 <input
+                  id="tracker-job-title"
+                  name="jobTitle"
                   type="text"
                   required
                   value={jobTitle}
@@ -117,10 +120,12 @@ export default function TrackApplicationsDrawer({
 
               <div className="grid grid-cols-2 gap-2">
                 <div>
-                  <label className="text-[11px] font-semibold text-slate-500 block mb-1">
+                  <label htmlFor="tracker-company" className="text-[11px] font-semibold text-slate-500 block mb-1">
                     Company *
                   </label>
                   <input
+                    id="tracker-company"
+                    name="company"
                     type="text"
                     required
                     value={company}
@@ -130,10 +135,12 @@ export default function TrackApplicationsDrawer({
                   />
                 </div>
                 <div>
-                  <label className="text-[11px] font-semibold text-slate-500 block mb-1">
+                  <label htmlFor="tracker-location" className="text-[11px] font-semibold text-slate-500 block mb-1">
                     Location
                   </label>
                   <input
+                    id="tracker-location"
+                    name="location"
                     type="text"
                     value={location}
                     onChange={(e) => setLocation(e.target.value)}
@@ -145,10 +152,12 @@ export default function TrackApplicationsDrawer({
 
               <div className="grid grid-cols-2 gap-2">
                 <div>
-                  <label className="text-[11px] font-semibold text-slate-500 block mb-1">
+                  <label htmlFor="tracker-salary" className="text-[11px] font-semibold text-slate-500 block mb-1">
                     Salary Range
                   </label>
                   <input
+                    id="tracker-salary"
+                    name="salary"
                     type="text"
                     value={salary}
                     onChange={(e) => setSalary(e.target.value)}
@@ -157,14 +166,17 @@ export default function TrackApplicationsDrawer({
                   />
                 </div>
                 <div>
-                  <label className="text-[11px] font-semibold text-slate-500 block mb-1">
+                  <label htmlFor="tracker-stage" className="text-[11px] font-semibold text-slate-500 block mb-1">
                     Stage
                   </label>
                   <select
+                    id="tracker-stage"
+                    name="stage"
                     value={status}
                     onChange={(e) => setStatus(e.target.value as ApplicationStatus)}
                     className="w-full px-3 py-1.5 text-xs bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg text-slate-900 dark:text-white focus:outline-none focus:ring-1 focus:ring-indigo-500 cursor-pointer"
                   >
+                    <option value="Link Opened">Link Opened</option>
                     <option value="Applied">Applied</option>
                     <option value="Under Review">Under Review</option>
                     <option value="Interview">Interview</option>
@@ -225,6 +237,7 @@ export default function TrackApplicationsDrawer({
 
                     <button
                       onClick={() => onDeleteApplication(app.id)}
+                      aria-label={`Remove ${app.jobTitle} application`}
                       className="p-1 text-slate-400 hover:text-rose-500 transition cursor-pointer"
                     >
                       <Trash2 className="w-4 h-4" />
@@ -239,6 +252,9 @@ export default function TrackApplicationsDrawer({
 
                     {/* Stage Selector */}
                     <select
+                      id={`app-stage-${app.id}`}
+                      name={`appStage-${app.id}`}
+                      aria-label={`Application stage for ${app.jobTitle}`}
                       value={app.status}
                       onChange={(e) => onUpdateStatus(app.id, e.target.value as ApplicationStatus)}
                       className="text-xs font-semibold px-2.5 py-1 rounded-md border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900 text-slate-800 dark:text-slate-200 cursor-pointer"

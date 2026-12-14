@@ -1,5 +1,5 @@
 import React from "react";
-import { X, RotateCcw, SlidersHorizontal } from "lucide-react";
+import { X, SlidersHorizontal } from "lucide-react";
 import {
   JobFilterState,
   ExperienceLevel,
@@ -32,6 +32,9 @@ export default function FilterChipsRow({
       {/* Experience Filter */}
       <div className="relative shrink-0">
         <select
+          id="filter-experience"
+          name="experience"
+          aria-label="Experience level filter"
           value={filters.experience}
           onChange={(e) => onFilterChange({ experience: e.target.value as ExperienceLevel })}
           className={`text-xs font-medium px-3 py-1.5 rounded-full border transition cursor-pointer appearance-none pr-6 ${
@@ -54,6 +57,9 @@ export default function FilterChipsRow({
       {/* Salary Filter */}
       <div className="relative shrink-0">
         <select
+          id="filter-salary"
+          name="salary"
+          aria-label="Salary range filter"
           value={filters.salary}
           onChange={(e) => onFilterChange({ salary: e.target.value as SalaryRangeOption })}
           className={`text-xs font-medium px-3 py-1.5 rounded-full border transition cursor-pointer appearance-none pr-6 ${
@@ -76,6 +82,9 @@ export default function FilterChipsRow({
       {/* Remote / Work Mode Filter */}
       <div className="relative shrink-0">
         <select
+          id="filter-remote"
+          name="remote"
+          aria-label="Work mode filter"
           value={filters.remote}
           onChange={(e) => onFilterChange({ remote: e.target.value as RemoteOption })}
           className={`text-xs font-medium px-3 py-1.5 rounded-full border transition cursor-pointer appearance-none pr-6 ${
@@ -97,6 +106,9 @@ export default function FilterChipsRow({
       {/* Company Type Filter */}
       <div className="relative shrink-0">
         <select
+          id="filter-company-type"
+          name="companyType"
+          aria-label="Company type filter"
           value={filters.companyType}
           onChange={(e) => onFilterChange({ companyType: e.target.value as CompanyTypeOption })}
           className={`text-xs font-medium px-3 py-1.5 rounded-full border transition cursor-pointer appearance-none pr-6 ${
@@ -118,6 +130,9 @@ export default function FilterChipsRow({
       {/* Date Posted Filter */}
       <div className="relative shrink-0">
         <select
+          id="filter-date-posted"
+          name="datePosted"
+          aria-label="Date posted filter"
           value={filters.datePosted}
           onChange={(e) => onFilterChange({ datePosted: e.target.value as DatePostedOption })}
           className={`text-xs font-medium px-3 py-1.5 rounded-full border transition cursor-pointer appearance-none pr-6 ${

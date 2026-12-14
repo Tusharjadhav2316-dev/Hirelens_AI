@@ -838,3 +838,12 @@ Mic denied → typing fallback offered immediately, interview proceeds. Camera d
 
 ### Existing Features — Explicitly Unmodified
 Resume Builder, ATS Analyzer, Resume Optimizer, Cover Letter, Career Coach, Job Search, Agent Workspace, all 7 agents, all existing tools, Sprint 9's in-Agent text interview flow (Route 4a/4b/4c), Firebase auth, existing Firestore collections, the existing 9 streaming event types, and every existing test suite all continue to operate unchanged. Sprint 10 is additive: one new route tree, two new voice routes, one new Firestore collection, new hooks/components, 4 new artifact types, and extensions to `interview_manager.py`.
+
+---
+
+## Sprint 12 Architecture — Real Job Discovery and Intelligent Interview Trainer (PROPOSED)
+> Not implemented. Full design: `Sprint_12/03_Job_Search_Architecture.md` and `Sprint_12/04_Interview_Trainer_Architecture.md`; contracts: `Sprint_12/05_API_Contracts_and_Data_Models.md`.
+
+**Job Search (existing → proposed).** Today: `job-matcher/page.tsx` → `DEMO_JOB_LISTINGS` (mock) + localStorage. Proposed: `UI → POST /api/jobs/search → verifyAuth → validation → cache/quota → AdzunaAdapter → normalise/dedupe → analyzeJobMatch wrapper → UI`; saved jobs/applications via authenticated routes into `users/{uid}/…`.
+**Interview Trainer (existing → proposed).** Today: browser templates → client-held session posted to `/api/agent/chat` (Route 4t) → client-side progression and a hardcoded report. Proposed: `UI → /api/interview/session (create: backend planner) → /api/interview/session/{id}/answer (server loads state, evaluates the active question via mode strategy, decides next action, persists) → /complete (report from persisted data)`; Python gains stateless `/interview/plan|evaluate|follow-up|report`. Agents unchanged (7); stream event types unchanged (9); Route 4t retained for the Agent text flow.
+**Agent reality re-confirmed:** `crew/manager.py` remains a deterministic keyword router; `.kickoff(` has zero call sites.

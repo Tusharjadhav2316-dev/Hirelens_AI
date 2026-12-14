@@ -1,13 +1,21 @@
 import React from "react";
 import { Bookmark, MapPin, Building2, Sparkles, ExternalLink, Clock, CheckCircle2 } from "lucide-react";
-import { JobListing } from "./JobTypes";
+import { ApplicationStatus, JobListing } from "./JobTypes";
 import ScoreRing from "@/components/common/ScoreRing";
+
+const PROVIDER_LABELS: Record<"jsearch" | "indeed" | "glassdoor", string> = {
+  jsearch: "JSearch",
+  indeed: "Indeed",
+  glassdoor: "Glassdoor",
+};
 
 interface JobCardProps {
   job: JobListing;
   isSaved: boolean;
   onToggleSave: (jobId: string) => void;
   onApplyClick: (job: JobListing) => void;
+  applicationStatus?: ApplicationStatus;
+  onConfirmApplied?: (job: JobListing) => void;
 }
 
 export default function JobCard({
@@ -15,7 +23,15 @@ export default function JobCard({
   isSaved,
   onToggleSave,
   onApplyClick,
+  applicationStatus,
+  onConfirmApplied,
 }: JobCardProps) {
+  const handleExternalApply = () => {
+    if (job.applyUrl) {
+      window.open(job.applyUrl, "_blank", "noopener,noreferrer");
+    }
+    onApplyClick(job);
+  };
   return (
     <div className="group relative p-5 sm:p-6 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 hover:border-indigo-300 dark:hover:border-indigo-700/60 transition-all duration-200 shadow-xs hover:shadow-md">
       <div className="flex flex-col sm:flex-row items-start justify-between gap-4">
@@ -43,21 +59,41 @@ export default function JobCard({
             </div>
 
             {/* Company & Meta info */}
-            <div className="flex flex-wrap items-center gap-y-1 gap-x-3 text-xs sm:text-sm text-slate-500 dark:text-slate-400">
+            <div className="flex flex-wrap items-center gap-y-1.5 gap-x-2.5 text-xs sm:text-sm text-slate-500 dark:text-slate-400">
               <span className="font-semibold text-slate-800 dark:text-slate-200 flex items-center gap-1">
-                <Building2 className="w-3.5 h-3.5 text-slate-400" />
+                <Building2 className="w-3.5 h-3.5 text-slate-400 shrink-0" />
                 {job.company}
               </span>
-              <span>•</span>
+              <span className="hidden sm:inline text-slate-300 dark:text-slate-600">•</span>
               <span className="flex items-center gap-1">
-                <MapPin className="w-3.5 h-3.5 text-slate-400" />
-                {job.location} ({job.workMode})
+                <MapPin className="w-3.5 h-3.5 text-slate-400 shrink-0" />
+                {job.location}
+                {job.workMode !== "Unspecified" ? ` (${job.workMode})` : ""}
               </span>
-              <span>•</span>
+              <span className="hidden sm:inline text-slate-300 dark:text-slate-600">•</span>
               <span className="font-semibold text-indigo-600 dark:text-indigo-400 bg-indigo-50/80 dark:bg-indigo-950/50 px-2 py-0.5 rounded-md border border-indigo-100 dark:border-indigo-900/50">
                 {job.salaryRange}
               </span>
             </div>
+
+            {/* Source Attribution Badges */}
+            {(job.sourceProviders && job.sourceProviders.length > 0) && (
+              <div className="flex flex-wrap items-center gap-1.5">
+                {job.sourceProviders.map((provider) => (
+                  <span
+                    key={provider}
+                    className="inline-flex items-center px-2 py-0.5 rounded-md text-[10px] font-semibold bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 border border-slate-200/80 dark:border-slate-700/80"
+                  >
+                    Source: {PROVIDER_LABELS[provider]}
+                  </span>
+                ))}
+                {job.publisher && (
+                  <span className="text-[11px] text-slate-400 dark:text-slate-500">
+                    via {job.publisher}
+                  </span>
+                )}
+              </div>
+            )}
 
             {/* Description excerpt */}
             {job.description && (
@@ -79,15 +115,19 @@ export default function JobCard({
             </div>
 
             {/* Footer timestamp & job type */}
-            <div className="flex items-center gap-3 text-[11px] text-slate-400 dark:text-slate-500 pt-1">
+            <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 text-[11px] text-slate-400 dark:text-slate-500 pt-1">
               <span className="flex items-center gap-1">
                 <Clock className="w-3 h-3" />
                 {job.postedDate}
               </span>
-              <span>•</span>
+              <span className="hidden sm:inline">•</span>
               <span>{job.jobType}</span>
-              <span>•</span>
-              <span>{job.experienceLevel}</span>
+              {job.experienceLevel !== "Experience unavailable" && (
+                <>
+                  <span className="hidden sm:inline">•</span>
+                  <span>{job.experienceLevel}</span>
+                </>
+              )}
             </div>
           </div>
         </div>
@@ -95,12 +135,21 @@ export default function JobCard({
         {/* Right Match Ring & Actions */}
         <div className="flex sm:flex-col items-center sm:items-end justify-between w-full sm:w-auto gap-3 pt-3 sm:pt-0 border-t sm:border-t-0 border-slate-100 dark:border-slate-800 shrink-0">
           <div className="flex items-center gap-3">
-            <ScoreRing
-              score={job.matchScore}
-              size="sm"
-              showPercent={true}
-              className="scale-95"
-            />
+            {job.matchScore !== null ? (
+              <ScoreRing
+                score={job.matchScore}
+                size="sm"
+                showPercent={true}
+                className="scale-95"
+              />
+            ) : (
+              <span
+                title="Match score requires sufficient job description or skill evidence alongside an active resume"
+                className="px-2.5 py-1 rounded-xl text-[11px] font-semibold bg-slate-100 dark:bg-slate-800 text-slate-500 dark:text-slate-400 border border-slate-200 dark:border-slate-700"
+              >
+                Match N/A
+              </span>
+            )}
             <button
               onClick={() => onToggleSave(job.id)}
               aria-label={isSaved ? "Remove from saved jobs" : "Save job"}
@@ -114,13 +163,33 @@ export default function JobCard({
             </button>
           </div>
 
-          <button
-            onClick={() => onApplyClick(job)}
-            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-semibold bg-indigo-600 hover:bg-indigo-500 text-white shadow-2xs active:scale-[0.98] transition cursor-pointer"
-          >
-            <span>Quick Apply</span>
-            <ExternalLink className="w-3.5 h-3.5" />
-          </button>
+          <div className="flex flex-col items-end gap-1.5">
+            <button
+              onClick={handleExternalApply}
+              disabled={!job.applyUrl}
+              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-semibold bg-indigo-600 hover:bg-indigo-500 disabled:opacity-50 disabled:cursor-not-allowed text-white shadow-2xs active:scale-[0.98] transition cursor-pointer"
+            >
+              <span>{applicationStatus === "Link Opened" ? "Open Link Again" : "View & Apply"}</span>
+              <ExternalLink className="w-3.5 h-3.5" />
+            </button>
+
+            {applicationStatus === "Link Opened" && onConfirmApplied && (
+              <button
+                onClick={() => onConfirmApplied(job)}
+                className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-[11px] font-semibold bg-emerald-50 hover:bg-emerald-100 dark:bg-emerald-950/50 dark:hover:bg-emerald-900/60 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800 transition cursor-pointer"
+              >
+                <CheckCircle2 className="w-3 h-3" />
+                <span>Mark Applied</span>
+              </button>
+            )}
+
+            {applicationStatus && applicationStatus !== "Link Opened" && (
+              <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-emerald-600 dark:text-emerald-400">
+                <CheckCircle2 className="w-3 h-3" />
+                <span>{applicationStatus}</span>
+              </span>
+            )}
+          </div>
         </div>
       </div>
     </div>

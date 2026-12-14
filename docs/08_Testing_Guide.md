@@ -201,3 +201,8 @@ Sprint 8's C5 (above) instructed testers to "submit an answer and request feedba
 - Real-world STT accuracy across accents/noise — provider-dependent; spot-checked manually, never asserted
 - VAD silence-threshold tuning — device- and environment-dependent; this is precisely why manual `[I'm Done]` is the primary control rather than VAD
 - Camera framing guidance precision — coarse by design; only presence/out-of-frame are asserted
+
+---
+
+## Sprint 12 Testing (Proposed — nothing executed)
+Full strategy, scenario IDs and acceptance mapping: `Sprint_12/06_Testing_and_QA_Strategy.md`. Conventions unchanged: `npx tsx tests/<name>.test.ts`, `pytest` in `agent-service/`, `npm run build`. Scenario families: **JS-01…JS-30** (provider adapter, config/secrets, filters, pagination, cache, quotas, matching states, persistence, authorization, apply flow, migration, secret-leak and untrusted-text checks) and **IT-01…IT-33** (config validation, question-count semantics, mode strategies, aptitude determinism and key secrecy, active-question evaluation, follow-ups, Coaching vs Mock, idempotency, state machine, report truthfulness, prompt injection, ownership, legacy sessions, voice regression, cost limits). Existing tests that encode defective behaviour are updated deliberately and listed per day, never silently loosened. Real-provider and real-voice checks are recorded as **BLOCKED** (not passed) when credentials are absent.

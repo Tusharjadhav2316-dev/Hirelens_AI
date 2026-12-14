@@ -1,5 +1,5 @@
 import React from "react";
-import { ClipboardList, ArrowRight, CheckCircle2, Clock, Calendar, Trophy, XCircle } from "lucide-react";
+import { ClipboardList, ArrowRight, ExternalLink, Clock, Calendar, Trophy, XCircle } from "lucide-react";
 import { ApplicationRecord, ApplicationStatus } from "./JobTypes";
 
 interface ApplicationTrackerCardProps {
@@ -11,6 +11,13 @@ const statusConfig: Record<
   ApplicationStatus,
   { label: string; bg: string; text: string; border: string; icon: React.ElementType }
 > = {
+  "Link Opened": {
+    label: "Link Opened",
+    bg: "bg-cyan-50 dark:bg-cyan-950/50",
+    text: "text-cyan-700 dark:text-cyan-300",
+    border: "border-cyan-200 dark:border-cyan-800",
+    icon: ExternalLink,
+  },
   Applied: {
     label: "Applied",
     bg: "bg-blue-50 dark:bg-blue-950/50",
@@ -52,7 +59,15 @@ export default function ApplicationTrackerCard({
   applications,
   onOpenTrackerDrawer,
 }: ApplicationTrackerCardProps) {
-  const counts = (["Applied", "Under Review", "Interview", "Offer", "Rejected"] as ApplicationStatus[]).reduce(
+  const orderedStatuses: ApplicationStatus[] = [
+    "Link Opened",
+    "Applied",
+    "Under Review",
+    "Interview",
+    "Offer",
+    "Rejected",
+  ];
+  const counts = orderedStatuses.reduce(
     (acc, status) => {
       acc[status] = applications.filter((a) => a.status === status).length;
       return acc;
@@ -85,9 +100,9 @@ export default function ApplicationTrackerCard({
         </button>
       </div>
 
-      {/* 5 Status Pills Grid */}
+      {/* 6 Status Pills Grid */}
       <div className="grid grid-cols-2 sm:grid-cols-3 gap-2 mb-3">
-        {(["Applied", "Under Review", "Interview", "Offer", "Rejected"] as ApplicationStatus[]).map(
+        {orderedStatuses.map(
           (status) => {
             const cfg = statusConfig[status];
             const count = counts[status];
@@ -111,11 +126,15 @@ export default function ApplicationTrackerCard({
 
       {total === 0 ? (
         <p className="text-[11px] text-slate-400 dark:text-slate-500 text-center pt-1">
-          No applications tracked yet. Click "Track Applications" to log one.
+          No applications tracked yet. Click &quot;Track Applications&quot; to log one.
         </p>
       ) : (
         <div className="pt-2">
           <div className="h-1.5 w-full bg-slate-100 dark:bg-slate-800 rounded-full overflow-hidden flex">
+            <div
+              style={{ width: `${(counts["Link Opened"] / total) * 100}%` }}
+              className="bg-cyan-500 h-full"
+            />
             <div
               style={{ width: `${(counts["Applied"] / total) * 100}%` }}
               className="bg-blue-500 h-full"

@@ -69,3 +69,5 @@ Index of every Antigravity prompt generated for this project. Each prompt lives 
 | 10 | 8 | Optional camera, client-side geometric visual signals | `Sprint_10/Day_08.md` |
 | 10 | 9 | Interview Room UI, trainer artifacts, final report, state ownership | `Sprint_10/Day_09.md` |
 | 10 | 10 | Full test matrix (TEST A–AJ), security/privacy/perf, regression, close-out | `Sprint_10/Day_10.md` |
+| 12 | 1–7 | Job Search provider integration (audit, adapter, endpoint, cache, matching, persistence, QA) — **planned, not started** | `Sprint_12/Day_01.md`–`Day_07.md` |
+| 12 | 8–14 | Interview Trainer engine (audit, session config, Technical/HR, Aptitude, Company/Custom, follow-ups/report, QA) — **planned, not started** | `Sprint_12/Day_08.md`–`Day_14.md` |

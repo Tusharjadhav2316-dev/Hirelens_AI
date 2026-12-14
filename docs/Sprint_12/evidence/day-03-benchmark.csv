@@ -1,0 +1,22 @@
+QueryID,QueryText,Provider,HTTPStatus,ElapsedMs,ResultCount,ValidURLCount,HasLocation,HasDate,HasSalary
+"Q1","Software Developer — Pimpri-Chinchwad, Maharashtra, India","jsearch",200,8574,10,10,10,9,0
+"Q1","Software Developer — Pimpri-Chinchwad, Maharashtra, India","indeed",200,2376,20,20,20,20,0
+"Q1","Software Developer — Pimpri-Chinchwad, Maharashtra, India","glassdoor",200,3637,30,0,30,30,20
+"Q2","Python Developer — Pune, Maharashtra, India","jsearch",200,53986,10,10,10,6,0
+"Q2","Python Developer — Pune, Maharashtra, India","indeed",200,8937,20,20,20,20,0
+"Q2","Python Developer — Pune, Maharashtra, India","glassdoor",200,4411,30,0,30,30,27
+"Q3","React Developer — Pune, Maharashtra, India","jsearch",200,4897,10,10,10,9,0
+"Q3","React Developer — Pune, Maharashtra, India","indeed",200,5126,20,20,20,20,0
+"Q3","React Developer — Pune, Maharashtra, India","glassdoor",200,2560,30,0,30,30,14
+"Q4","Entry-level Full Stack Developer — India","jsearch",200,4766,10,10,10,2,0
+"Q4","Entry-level Full Stack Developer — India","indeed",200,4443,20,20,20,20,0
+"Q4","Entry-level Full Stack Developer — India","glassdoor",200,3309,30,0,30,30,18
+"Q5","Java Developer — Pune, Maharashtra, India","jsearch",200,8351,10,10,10,9,0
+"Q5","Java Developer — Pune, Maharashtra, India","indeed",200,8621,20,20,20,20,0
+"Q5","Java Developer — Pune, Maharashtra, India","glassdoor",200,6139,30,0,30,30,28
+"Q6","Data Analyst — Pune, Maharashtra, India","jsearch",200,8768,10,10,10,8,0
+"Q6","Data Analyst — Pune, Maharashtra, India","indeed",200,5796,20,20,20,20,0
+"Q6","Data Analyst — Pune, Maharashtra, India","glassdoor",200,3145,30,0,30,30,27
+"Q7","Remote Frontend Developer — India","jsearch",200,3965,10,10,10,5,0
+"Q7","Remote Frontend Developer — India","indeed",200,2364,20,20,20,20,0
+"Q7","Remote Frontend Developer — India","glassdoor",200,3561,30,0,30,30,9

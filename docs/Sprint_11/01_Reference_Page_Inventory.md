@@ -1,251 +1,108 @@
-# Sprint 11 — Finalized Reference PDF: Page Inventory (13 Pages)
+# Sprint 11 — Finalized Reference PDF: Page Inventory
 
-> Comprehensive, meticulous audit of all **13 pages** of the finalized reference PDF (`pdf.net_3ab6b014-cf0b-4cae-a3eb-77e6336bfa58.pdf`). Every single screen was inspected visually from rendered high-resolution PNGs.
+> Complete audit of all **10 pages** of the supplied reference PDF. Every page was inspected; this is not a first-page-only reading. Each entry records what is observable in the design — where something is not legible in the reference, it is marked `NOT LEGIBLE — VERIFY DURING IMPLEMENTATION` rather than guessed.
 
----
+## Summary
+10 reference pages → **9 unique application screens** (ATS Analyzer appears twice in two different designs — see `03_Reference_Conflicts.md`).
 
-## Global Cross-Cutting Patterns (All Authenticated Pages)
+Reference pages are presented as a single desktop artboard each, rendered light-mode, on a white/very-light page. **No mobile or tablet artboards are present in the PDF** — responsive behaviour must therefore be inferred conservatively from the existing design system (see each day's Responsive Behavior section).
 
-Across all authenticated pages (PDF Pages 1–6, 8–11), the following visual framework is strictly consistent:
-1. **Left Sidebar**:
-   - HireLens logo + wordmark at top left.
-   - **10 Nav Items** in exact order:
-     1. Home (`/dashboard`)
-     2. AI Agent (`/dashboard/agent`)
-     3. Resume Builder (`/dashboard/builder`)
-     4. ATS Analyzer (`/dashboard/resume-analyzer`)
-     5. Job Search (`/dashboard/job-matcher`)
-     6. Cover Letters (`/dashboard/cover-letter`)
-     7. Interview Trainer (`/dashboard/interview-trainer`)
-     8. Career Coach (`/dashboard/career-coach`)
-     9. Resume History (`/dashboard/history`)
-     10. Profile Settings (`/dashboard/settings`)
-   - Active item has a soft tinted pill background and an active icon.
-   - Near bottom: **"Upgrade to Pro"** card (sparkle icon, "Get unlimited AI features, more templates and advanced insights.", violet gradient "Upgrade Now →" button).
-   - Bottom user profile block: Circular avatar, "Tushar Jadhav", "tusharjadhav@example.com".
-2. **Top Header Bar**:
-   - Global search input: "Search jobs, resumes, cover letters, or get AI help...", right-aligned `⌘ K` / `Ctrl K` keycap chip.
-   - Violet "Upgrade" button chip.
-   - Bell notification icon.
-   - User profile chip: Avatar + "Tushar Jadhav / Student • CSE" + dropdown chevron.
-3. **Page Header Component**:
-   - Soft-tinted square icon tile (rounded, feature-colored).
-   - Large bold H1 page title.
-   - Muted one-line subtitle.
-   - Signature handwritten script accent placed to the right of the header title (e.g., *"Same You. Bigger Opportunities."*, *"Your career. Our guidance. A brighter tomorrow."*, *"Track your growth. Build a better tomorrow."*, etc.).
-4. **Card & Surface Language**:
-   - Clean white card backgrounds on light grey-blue page canvas (`#F8FAFC`).
-   - Border radius: `14px` (`0.875rem`).
-   - Hairline low-contrast border (`#E2E8F0`), soft subtle shadow.
-   - Micro-badges, clean typography, and consistent spacing.
+## Cross-Cutting Patterns (present on all 8 authenticated pages)
+These repeat identically and are why Day 01 exists:
+1. **Left icon+label sidebar** — HireLens wordmark at top; 10 nav items (Home, AI Agent, Resume Builder, ATS Analyzer, Job Search, Cover Letters, Interview Trainer, Career Coach, Resume History, Profile Settings); active item has a tinted pill background and a left accent bar; near the bottom an **"Upgrade to Pro"** card (crown/sparkle icon, 2-line body, violet gradient "Upgrade Now →" button); at the very bottom a **user block** (avatar, name, email).
+2. **Top header bar** — wide rounded search field, placeholder "Search for jobs, skills, tools, or ask HireLens…", with a **`Ctrl K`** keycap chip on the right; then a bell icon with a red dot; then a user chip (avatar + "Tushar Jadhav" / "Student • CSE") with a chevron.
+3. **Page header block** — a soft-tinted rounded panel containing a square icon tile (rounded, tinted, feature-coloured), an H1 page title, a one-line subtitle, and a right-aligned outlined or solid action button (e.g. "Analyze Another Resume →", "Track Applications", "View Practice History", "Analyze History").
+4. **Handwritten script accent** — the phrase *"Same You. Bigger Opportunities."* in a handwritten/script face, set at a slight angle, placed to the right of the page title on every authenticated page. Also appears as *"Better Resume. Bigger Opportunities."*, *"A Brighter You"*, *"Your Career Starts Here →"*, and *"Turn Insights Into Opportunities"* on other pages. **This is a brand device, not body text** — it requires a script font (Day 01) and, where it includes an arrow/underline flourish, an SVG asset (see `04_Asset_and_Image_Requirements.md`).
+5. **Card language** — white surfaces, ~12–16px radius, hairline light-grey border, very soft shadow, generous internal padding, section title with a small tinted icon to its left, frequently an info "ⓘ" or count badge on the right.
+6. **Bottom AI promo band** — a full-width, soft-gradient rounded panel with a sparkle icon, bold headline, one-line body, and a dark or solid CTA button (e.g. "Improve with AI →", "Chat with AI Agent →").
 
 ---
 
-## Detailed Page-by-Page Audit
+## PDF Page 1 — ATS Analyzer (Variant A)
+- **App page:** ATS Analyzer · **Route:** `/dashboard/resume-analyzer` · **Day:** 08
+- **Header:** blue-tinted icon tile, "ATS Analyzer", subtitle "Check how well your resume matches job descriptions and get actionable improvement tips.", right action "Analyze Another Resume →" (solid violet).
+- **Row 1 (3 cards):** ① dashed-border **Upload Your Resume** dropzone (upload icon in tinted circle, "Drag & drop your file here, or click to browse", "PDF, DOCX (Max 5MB)", solid violet "Choose File"); ② **Or Analyze with a Job Description** — a JD-link input with a link icon, an "or" divider, a multi-line "Paste the full job description here…" textarea, and a solid violet "Analyze Resume →"; ③ **Sample JD** card with "Try with a sample job description to see how it works." and an outlined "Use Sample JD →".
+- **Row 2 (3 columns):** ① **Analysis Results** — "Analysis completed in 12 seconds", a large green **donut showing 88/100** with a "Good Match" pill beneath, a green success banner ("Your resume is well-optimized!"), then four labelled horizontal bars: Skills Match 92%, Experience Match 85%, Education Match 90%, Keyword Match 78% (green/violet/green/amber). Below, two side-by-side panels: **Strengths** (5 green-check rows) and **Areas for Improvement** (5 amber/red-dot rows). ② **Resume Preview** card with an "Original / ATS View" segmented toggle and a rendered one-page resume (name, title, contact row, Summary, Education, Skills, Projects). ③ a stack of three cards: **Keyword Analysis** (Matched 18/20, Missing 6, Suggested 12, "View All Keywords →"), **Job Match Details** (Relevant Skills 92%, Work Experience 85%, Education 90%, Job Role Match 78% as bars), **Top Suggestions** (badge "6", 4 rows, "View Detailed Suggestions →").
+- **Bottom band:** "Get Personalized Suggestions with AI" + dark "Improve with AI →" button, with the *"Better Resume. Bigger Opportunities."* script accent at far right.
 
-### PDF Page 1 — Job Search
-- **App Page**: Job Search · **Route**: `/dashboard/job-matcher` · **Day**: 09
-- **Header**: Briefcase icon tile, "Job Search", subtitle "Find the right opportunities with AI-powered job matching.", right action outlined "Track Applications" with a clock icon.
-- **Script Accent**: *"Same You. Bigger Opportunities."*
-- **Search Panel**:
-  - Three inputs: **Search Jobs** (magnifier, "Software Engineer"), **Location** (pin, "Pune, Maharashtra"), **Job Type** (select, "Full-time") + full-width/inline solid violet "Search Jobs →".
-  - Filter chips row: Experience ⌄, Salary ⌄, Remote / On-site ⌄, Company ⌄, Date Posted ⌄, and right-aligned "↻ Clear Filters".
-- **Main Column**:
-  - Tabs: **Job Listings** (active) and **AI Matched Jobs** (with violet "New" pill) + "Sort by: Relevance ⌄".
-  - **5 Job Cards**:
-    1. **Google** (Square 'G' logo, "Software Engineer", green "⊙ Best Match" pill, "Bengaluru, Karnataka (Hybrid)", Full-time, 0-2 years, ₹12 - 20 LPA, Skill chips: Java, Python, Data Structures, System Design, Cloud, "View Job →", 92% Match ring, 2 days ago, Bookmark).
-    2. **Microsoft** (Four-color logo, "Software Development Engineer", "Hyderabad, Telangana (On-site)", Full-time, 0-2 years, ₹10 - 18 LPA, C++, Python, Distributed Systems, Azure, Problem Solving, 88% Match ring, 3 days ago, Bookmark).
-    3. **Amazon** (Amazon 'a' logo, "SDE I", "Pune, Maharashtra (Hybrid)", Full-time, 0-2 years, ₹11 - 19 LPA, Java, React, System Design, AWS, Databases, 85% Match ring, 5 days ago, Bookmark).
-    4. **Amazon** ("Software Development Engineer (Frontend)", "Bengaluru, Karnataka (On-site)", Full-time, 0-2 years, ₹10 - 18 LPA, JavaScript, React, Next.js, TypeScript, HTML/CSS, 82% Match ring, 1 week ago, Bookmark).
-    5. **Flipkart** (Flipkart bag logo, "Software Engineer", "Bengaluru, Karnataka (Hybrid)", Full-time, 0-2 years, ₹8 - 14 LPA, Java, Spring Boot, MySQL, Microservices, System Design, 78% Match ring, 1 week ago, Bookmark).
-- **Right Rail (3 cards)**:
-  - **Saved Jobs**: "View All →", 3 rows with company logo, job title, company name, location, age, bookmark.
-  - **Application Tracker**: "View All →", 5 status rows with status icons and counts: Applied (12), Under Review (5), Interview (3), Offer (1), Rejected (2).
-  - **AI Job Matching**: Purple tinted card, target icon, "Get personalized job recommendations based on your skills, resume, and career goals.", solid violet "Find AI Matched Jobs →".
+## PDF Page 2 — Job Search
+- **App page:** Job Search · **Route:** `/dashboard/job-matcher` · **Day:** 09
+- **Header:** briefcase icon tile, "Job Search", subtitle "Find the right opportunities with AI-powered job matching.", right action outlined "Track Applications" with a clock icon.
+- **Search panel:** three labelled fields — **Search Jobs** (magnifier, value "Software Engineer"), **Location** (pin, "Pune, Maharashtra"), **Job Type** (select, "Full-time") — plus a solid violet "Search Jobs →". Second row: six filter chips with chevrons (Experience, Salary, Remote / On-site, Company, Date Posted) and a right-aligned "↻ Clear Filters".
+- **Main column:** tab row — **Job Listings** (active) and **AI Matched Jobs** with a violet "New" badge — plus "Sort by: Relevance ⌄" on the right. Then 5 **job cards**, each with: square company logo (Google, Microsoft, Amazon ×2, Flipkart), job title, an optional green "⊙ Best Match" pill, company name, a pin + location + work-mode, a "N days ago" timestamp with a bookmark icon, a meta row (employment type, experience range, salary range in ₹ LPA), a skill-tag row, an outlined "View Job →", and a circular-progress **match percentage** (92% / 88% / 85% / 82% / 78%).
+- **Right rail (3 cards):** **Saved Jobs** ("View All →", 3 rows with logo/title/company/location/age/bookmark); **Application Tracker** ("View All →", 5 status rows with icons and counts: Applied 12, Under Review 5, Interview 3, Offer 1, Rejected 2, each with a chevron); **AI Job Matching** — tinted promo card, "Get personalized job recommendations based on your skills, resume, and career goals.", solid violet "Find AI Matched Jobs →".
+- ⚠ **All data shown is example data with no backing implementation.** See `05_Job_Search_Boundary.md`.
 
----
+## PDF Page 3 — Interview Trainer
+- **App page:** Interview Trainer · **Route:** `/dashboard/interview-trainer` · **Day:** 10
+- **Header:** violet people icon tile, "Interview Trainer", subtitle "Practice, improve, and ace your interviews with AI-powered mock interviews.", right action outlined "View Practice History" with a clock icon.
+- **Row 1 (3 mode cards + 1 rail card):** **Mock Interview** (video icon, "Experience a real interview with AI.", solid violet "Start Mock Interview →"); **Practice by Topic** (doc icon, "Choose topics like DSA, System Design, HR, etc.", outlined "Start Topic Practice →"); **Get Feedback** (chart icon, "Detailed analysis and improvement tips.", outlined "See How It Works →"). Right rail: **Why Practice with AI?** — amber lightbulb, 5 green-check rows (Realistic interview experience / Instant AI feedback / Practice anytime, anywhere / Build confidence / Improve communication skills).
+- **Choose Interview Type:** section header with subtitle "Select the type of interview you want to practice." and **5 selectable type cards** — Technical (selected: violet border + check badge; "DSA, Coding, System Design, Technical Concepts"), HR ("Behavioral, Communication, Situational Questions"), Aptitude ("Logical Reasoning, Quantitative, Verbal"), Company Specific ("Google, Microsoft, Amazon, etc."), Custom ("Create your own interview with specific topics").
+- **Interview Settings** (left) — three selects: Difficulty Level (Medium), Number of Questions (10 Questions), Time per Question (2 Minutes). **Focus Areas (Optional)** (right) — removable chips: Data Structures, Algorithms, System Design, Operating Systems, DBMS, Computer Networks, with an expand chevron.
+- **Full-width violet gradient "▶ Start Interview →" bar.**
+- **Bottom row:** **Recent Practice Sessions** ("View All →") — 3 rows each with icon, title, date • question count • duration, a coloured score pill (78% / 82% / 70%), and "View Report →". **Your Progress** ("View Analytics →") — donut **77% Overall Score** with "↑ +12% from last month", and four bars: Technical 78%, HR 82%, Aptitude 70%, Communication 75%. Below: a **Pro Tip** tinted row.
 
-### PDF Page 2 — Career Coach
-- **App Page**: Career Coach · **Route**: `/dashboard/career-coach` · **Day**: 12
-- **Header**: Message/chat icon tile, "Career Coach", subtitle "Get personalized career guidance, skill development plans, and expert advice for your career growth."
-- **Script Accent**: *"Your career. Our guidance. A brighter tomorrow."* + illustration of student climbing step-blocks to a summit flag.
-- **Left Rail — Coaching Topics (8 cards)**:
-  - Career Planning (Goals, roadmap, strategy)
-  - Skill Development (Learn & grow your skills)
-  - Job Search Strategy (Applications, networking)
-  - Career Transitions (Switch roles or industries)
-  - Salary & Negotiation (Get the best offers)
-  - Industry Insights (Trends, opportunities)
-  - Personal Branding (LinkedIn, online presence)
-  - Workplace Success (Productivity, communication)
-- **Center Column — Interactive Career Conversation**:
-  - Assistant bubble: "Hi Tushar! 👋 I'm your AI Career Coach. I can help you with career planning, skill development, job search strategies, interview preparation, and anything related to your professional growth. What would you like to work on today?"
-  - Suggested prompt chips: "Create a career roadmap", "Improve my LinkedIn profile", "Learn in-demand skills", "Prepare for interviews", "Get salary guidance", "Explore career options".
-  - User message: "I want to transition from student to a frontend developer role. Can you create a step by step career plan for me?"
-  - Coach reply: "Great goal, Tushar! 🚀 Here's a personalized step-by-step career plan to help you transition from a student to a Frontend Developer. This plan is based on current industry trends, required skills, and your background in CSE."
-  - **Embedded Rich Interactive Card — Frontend Developer Career Roadmap**:
-    - "View Details" button.
-    - 6-step horizontal progress tracker:
-      1. Build Core Skills (1-2 months)
-      2. Build Projects (2-3 months)
-      3. Build Profile (1 month)
-      4. Apply & Network (Ongoing)
-      5. Interview Prep (1-2 months)
-      6. Get Hired (Goal)
-  - Composer bar: Attachment icon, "Ask anything about your career...", char counter `0/2000`, purple circular send button.
-  - Bottom quick tools: "Attach Resume", "Career Roadmap", "Skill Analysis", "Job Market Insights", "••• More Tools".
-- **Right Rail**:
-  - **Your Career Progress**: 65% donut ("⊙ On Track: You're making great progress towards your career goals!"), 5-stage progress dots (Learning, Practicing, Applying, Interviewing, Hired).
-  - **Quick Actions (2x2 grid)**: Create Career Plan, Skill Gap Analysis, Resume Review, Interview Preparation.
-  - **Recommended for You**: 3 article cards with image thumbnails, titles ("Frontend Developer Roadmap 2024", "Top In-Demand Frontend Skills", "How to Build a Strong Portfolio"), read times, and external link icons.
+## PDF Page 4 — Landing Page
+- **App page:** Landing · **Route:** `/` · **Day:** 02
+- **Public top nav:** HireLens logo+wordmark; nav items Product ⌄, Solutions ⌄, Resources ⌄, Pricing; right side outlined "Sign in" and solid violet "Get Started Free →".
+- **Hero (two-column):** left — small tracked-uppercase eyebrow "AI-POWERED CAREER OPERATING SYSTEM"; a very large H1 "Turn Your Potential Into **Opportunity.**" with "Opportunity." in brand blue; body "HireLens helps you build, optimize, and grow your career with the power of AI — from resume to interviews and beyond."; solid violet "Get Started Free →" and an outlined "▶ Watch Demo"; then an avatar cluster (4 overlapping circular avatars) with "500K+ students & professionals are building a brighter future with HireLens."
+  Right — **large hero illustration** (see below) overlaid with 4 small floating white pill-cards, each with a tinted icon: "Better Resume", "Dream Job", "Crack Interviews", "Grow Your Skills". Top-right of the hero: the *"Same You. Bigger Opportunities."* script accent. Far right: a **testimonial card** — "AI that understands you, your goals, and your next step.", 4 avatars, 5 gold stars, name "Tushar Jadhav / Software Engineer", quote "HireLens completely transformed my job search. The AI suggestions are spot on!"
+- **Features section:** eyebrow "EVERYTHING YOU NEED", H2 "A Complete Career Operating System", supporting line "From your first resume to your dream job — HireLens is your AI career companion at every step." Then a **6-card row**: Resume Builder (blue), ATS Analyzer (violet/shield), Job Search (green/briefcase), Cover Letters (red/doc), Interview Trainer (indigo/chat), **Career Roadmap** (amber/compass) — each with icon tile, title, 2-line description, and a text link ("Get Started →", "Analyze Now →", "Explore Jobs →", "Create Now →", "Start Practicing →", "Explore Roadmap →").
+- **How It Works:** eyebrow "HOW IT WORKS", H2 "Your Career Journey in 3 Simple Steps", body line; then a horizontal 3-step tracker with numbered circles (1,2,3), dotted connectors, icon tiles, and titles/descriptions: **Upload or Build** ("Create your resume or upload your existing one."), **Analyze & Improve** ("Get AI-powered insights and personalized suggestions."), **Apply & Grow** ("Find opportunities, prepare for interviews, and achieve your goals.").
+- **Final CTA band:** soft-gradient rounded panel, sparkle icon, "Build a career strategy that moves with you.", body "Join thousands of professionals who are already using HireLens to create a brighter future.", solid violet "Get Started Free →" + outlined "Explore HireLens", with the *"A Brighter You"* script accent at right.
+- **Footer:** logo + "Your Career, Amplified by AI."; link columns Product / Solutions / Resources / Pricing; social icons (LinkedIn, X, YouTube, Instagram); "© 2025 HireLens. All rights reserved."; Privacy / Terms / Contact.
 
----
+## PDF Page 5 — Dashboard / Home
+- **App page:** Dashboard · **Route:** `/dashboard` · **Day:** 05
+- **Greeting header:** "Good morning, Tushar! 👋" + "Here's your career progress at a glance. Keep going, great things take time."; right side shows the date "Thu, 18 Sep 2025" and a tinted **"Stay consistent"** nudge card ("Progress today leads to better opportunities tomorrow."). Script accent present.
+- **Stat row (4 cards):** Resume Score **88** (+12%, "Last analyzed 3 days ago"); Applications **12** (+3 this week, "Keep applying!"); Interviews **3** ("Next: Tomorrow", "You're making progress!"); Profile Views **47** (+20%, "Your profile is getting noticed"). Each has an icon tile, large number, delta pill, and caption.
+- **Your Career Journey** card (right of stat row): "View Roadmap →" link, a 4-node horizontal stepper (1 Resume *Completed*, 2 Applications *In Progress*, 3 Interviews *Upcoming*, 4 Dream Job *Keep Going!*) with node 1–2 filled.
+- **Quick Actions:** "Everything you need to accelerate your career." + "See All Tools →"; **5 action cards** each with a coloured icon tile, title, 2-line description, and a bottom-right arrow: Create Resume, Analyze Resume, Generate Cover Letter, Find Jobs, Interview Practice.
+- **Bottom row (3 columns):** **Recent Resumes** ("View All →") — 4 rows with a document thumbnail, filename, "Updated N ago", a coloured score pill (88/82/76/70) and a ⋮ menu. **Recommended for You** ("See All →", subtitle "AI-powered suggestions based on your profile") — 4 rows with tinted icon, title, one-line body, chevron. **Activity Overview** ("Last 30 days ⌄") — a multi-series area chart with a legend (Profile Views / Applications / Interviews), y-axis 0–40, x-axis Aug 20 → Sep 17.
+- **Bottom band:** "Let AI be your career companion." + body + dark "Chat with AI Agent →", script accent *"A Brighter You"*.
 
-### PDF Page 3 — Resume History
-- **App Page**: Resume History · **Route**: `/dashboard/history` · **Day**: 13
-- **Header**: Clock icon tile, "Resume History", subtitle "View, manage, and track all your resume versions in one place."
-- **Script Accent**: *"Track your growth. Build a better tomorrow."* + document graphic.
-- **Top Metrics Row (4 stat cards)**:
-  1. **Total Resumes**: **8** ("All versions saved", document icon).
-  2. **ATS Optimized**: **4** ("With AI improvements", growth chart icon).
-  3. **Total Views**: **312** ("Across applications", eye icon).
-  4. **Total Downloads**: **28** ("PDF exports", download icon).
-- **Filter & Search Bar**:
-  - Tabs: **All Resumes** (active), **ATS Optimized**, **Custom Templates**, **Starred**.
-  - Search input: "Search resumes...", Sort dropdown ("Sort by: Last Modified ⌄"), Template dropdown ("All Templates ⌄").
-- **Main 2-Column Split**:
-  - **Left List (5 Resume Version Cards)**:
-    1. **Frontend Developer Resume** (Purple "Current" badge, "Updated 2 days ago • Professional Template", tags: Frontend Developer, React, TypeScript, circular 92 ATS score ring, Star icon, ⋮ menu).
-    2. **Software Engineer Resume** ("Updated 1 week ago • Modern Template", tags: Software Engineer, Next.js, Node.js, circular 86 ATS score ring, Star icon, ⋮ menu).
-    3. **Full Stack Developer Resume** ("Updated 2 weeks ago • Creative Template", tags: Full Stack, React, Node.js, circular 78 ATS score ring, Star icon, ⋮ menu).
-    4. **Internship Resume** ("Updated 1 month ago • Minimal Template", tags: Internship, Web Development, circular 74 ATS score ring, Star icon, ⋮ menu).
-    5. **Campus Placement Resume** ("Updated 2 months ago • Professional Template", tags: Campus Placement, CSE, fresher, circular 81 ATS score ring, Star icon, ⋮ menu).
-  - **Right Panel (Selected Resume Live Preview)**:
-    - Header: "Resume Preview — Preview your selected resume version", "Edit" button, "Download PDF" button, ⋮ menu.
-    - Full rendered resume document: Headshot avatar, Tushar Jadhav, contact details, Professional Summary, Skills tag cloud, Work Experience (Google Frontend Developer Intern), Projects.
+## PDF Page 6 — Resume Builder
+- **App page:** Resume Builder · **Route:** `/dashboard/builder` · **Day:** 07
+- **Header:** blue doc icon tile, "Resume Builder", subtitle "Create, edit, and optimize your resume with the power of AI.", right actions: outlined "Save" (disk icon), outlined "Preview" (eye icon), solid violet "Download PDF ⌄".
+- **Four-column workspace:**
+  ① **Resume Sections** rail — "80% Complete" with a progress bar, then a vertical list of sections each with an icon and a status dot: Personal Info (active, violet), Professional Summary ✓, Education ✓, Work Experience ✓, Projects ✓, Skills ✓, Certifications ○, Achievements ○, Languages ○, Interests ○.
+  ② **Personal Information** form — "Let's start with your basic details." then labelled inputs: Full Name, Professional Title, Email (mail icon), Phone (phone icon), Location (pin icon), LinkedIn (in icon), GitHub (gh icon), Portfolio (Optional) (link icon). Bottom: an amber **Pro Tip** tinted row ("Add a portfolio link to showcase your projects. It can significantly improve your chances!").
+  ③ **Resume Preview** — header with a "Desktop / Mobile" segmented toggle, then the rendered resume (name, title, contact row, PROFESSIONAL SUMMARY, EDUCATION, TECHNICAL SKILLS as a label/value grid, PROJECTS with dates and bullets).
+  ④ Right rail — **AI Suggestions** (badge "3": "Improve Summary" + "Apply Suggestion →", "Add Quantifiable Results" + "View Example →", "Highlight Key Skills" + "View Suggestions →"); **Resume Score** (donut **88/100**, "Good" pill, "Your resume is strong. A few improvements can make it even better.", then 5 green-check rows: Clear structure, Relevant skills, Quantifiable achievements, Industry keywords, Professional summary); **Need Help?** card with a robot icon and outlined "Ask AI Agent →".
+
+## PDF Page 7 — AI Career Agent
+- **App page:** AI Career Agent · **Route:** `/dashboard/agent` · **Day:** 06
+- **Left pane (conversation):** header with the HireLens hex logo, "AI Career Agent", a **"⊙ Multi-Agent System"** pill, subtitle "Your personal AI career workspace — ask, upload, and get things done.", script accent at right. Then the thread: an assistant bubble ("Hi Tushar! 👋 I'm your AI Career Agent. I can help you with resumes, ATS analysis, job search, cover letters, interview prep, and more. What would you like to work on today?" with a `10:24 AM` timestamp); a right-aligned user bubble with a circular avatar ("Analyze my resume for a Software Engineer role."); an assistant reply containing an **activity checklist** — ✓ Reading your resume document, ◐ *Analyzing ATS score* (in-progress, violet), then greyed pending rows: Identifying key strengths, Finding improvement areas, Generating recommendations.
+  Below: an **attachment chip** (red PDF icon, "Tushar_Jadhav_Resume.pdf", "2.4 MB • Resume", ✕). Then the composer: paperclip, "Type your message here…", a solid violet circular send button. Beneath the composer: a row of **quick-action chips** (Build Resume, Check ATS, Find Jobs, Cover Letter, Prep Interview) and a right-aligned model selector **"GPT-4o ⌄"**.
+- **Right pane (Artifact Canvas):** header "Artifact Canvas" + "Your AI-generated results, documents, and insights." with a "Recent ⌄" sort control and an expand icon. A filter chip row: **All** (active), Resume, ATS, Jobs, Cover Letter, Interview, More ⌄. Then artifact cards, each with a title, a "N min ago" timestamp and a bookmark icon:
+  **ATS Analysis Result** (green "New" badge) — donut 88/100, "Good Match", bars Skills 92 / Experience 85 / Education 80 / Formatting 78, a **Key Insights** list (4 rows), and two buttons: solid violet "View Full Analysis →", outlined "Export PDF".
+  **Resume Preview** — thumbnail + name/title/contact, outlined "Edit Resume" and "Download PDF" + ⋮.
+  **Skill Gap Analysis** — "Identified 4 key skills to improve for your target role.", chips React / System Design / Docker / AWS, outlined "View Suggestions →".
+  **Suggested Jobs** — "View All →", two mini job cards (Google Frontend Developer, Microsoft Software Engineer) with logo, title, age, bookmark, location, and skill chips.
+- ⚠ The **"GPT-4o" model selector is not backed by the repository** — the app uses OpenRouter with a Gemini model. See `03_Reference_Conflicts.md`.
+
+## PDF Page 8 — ATS Analyzer (Variant B)
+- **App page:** ATS Analyzer · **Route:** `/dashboard/resume-analyzer` · **Day:** 08
+- Differs materially from Variant A (page 1). **Header** action is outlined "Analyze History" (clock icon), not "Analyze Another Resume".
+- **Row 1 (3 cards):** ① **Your Resume** ("Upload the resume you want to analyze.") with a dashed dropzone and, beneath it, an **uploaded-file row** (red PDF icon, "Tushar_Jadhav_Resume.pdf", "2.4 MB • PDF", green "✓ Ready" pill, ✕ remove); ② **Job Description** ("Paste the job description you're applying for.") with a large textarea, a **character counter "0 / 5000 characters"** and a "🗑 Clear" control, plus a "Try a sample:" row of 4 outlined chips (Frontend Developer, Software Engineer, Data Analyst, Product Manager); ③ a rail with **Tips for better results** (amber lightbulb, 4 green-check rows) and **Need a job description?** ("Find relevant job descriptions from top companies.", outlined "Search Jobs →").
+- **Full-width violet gradient "✨ Analyze Resume" bar** spanning the content width.
+- **Results row (4 columns):** ① **ATS Score** — donut 88/100, "Good Match" pill, bars Skills 92 / Experience 85 / Education 80 / Formatting 78. ② **Keyword Analysis** ("View All →") — three labelled groups of pill tags: **Matched Keywords (18)** in green (React, JavaScript, HTML, CSS, Next.js, TypeScript, Git, REST API, Tailwind CSS, Node.js, MongoDB, "+6 more"), **Missing Keywords (6)** in red (Docker, AWS, Kubernetes, CI/CD, Jenkins, Microservices), **Suggested Keywords (12)** in amber (System Design, Scalability, Performance, Unit Testing, GraphQL, PostgreSQL, "+6 more"). ③ **Resume Preview** with "Desktop / Mobile" toggle, rendered resume, and "✎ Edit Resume" / "⤓ Download PDF" / ⋮. ④ **Key Insights** ("4 insights", 4 rows), **Improvement Suggestions** ("6 suggestions", 4 chevron rows), **Improve Your Resume** promo ("Get AI-powered suggestions to boost your ATS score.", solid violet "Improve with AI →").
+
+## PDF Page 9 — Sign In
+- **App page:** Sign In · **Route:** `/login` · **Day:** 03
+- **Two-column split.** Left (marketing, on a soft lilac/blue gradient field): the public nav (logo, Product/Solutions/Resources/Pricing); eyebrow "AI-POWERED CAREER OPERATING SYSTEM"; H1 "Your Career, **Intelligently** Guided." (middle word in brand blue); body "Sign in to access your personalized career workspace — build better resumes, get real insights, and move closer to your dream opportunities with the power of AI."; a 4-item benefit list with tinted icon tiles (**Smarter Resumes** / "Create and optimize with AI"; **Real ATS Insights** / "Know what to improve"; **Find Better Opportunities** / "Match with jobs that fit you"; **Achieve Your Goals** / "Get step-by-step guidance"). Overlaid on the right of this column is a **composite product-shot collage**: a "Resume Score 91/100" card with Skills 94 / Experience 88 / Education 92 / Formatting 87 bars and "Great job! Your resume is ATS-ready."; three small metric cards (Job Match 87% "Strong Match", Interview Readiness 78% "Good Progress", AI Suggestion "Add more quantified achievements to boost your ATS score."); a mini resume card with an avatar, "Tushar Jadhav / Software Engineer", section chips and Edit/Analyze/Improve/Export actions; and floating action pills (Analyze with AI, Get Insights, Land Opportunities). Script accents *"Turn Insights Into Opportunities"* (top, with a curved arrow), *"Same You. Bigger Opportunities."* (lower-left), *"A Brighter You"* (lower-right). At the very bottom: a **3-stat row** — 500K+ "Students & Professionals", 4.8/5 "Average Rating", 95% "Report Career Growth".
+  Right (form, white card): top-right outlined "← Back to Home"; centred HireLens logo+wordmark; H2 "Welcome back"; subtitle "Sign in to continue your career journey."; **Email** field (mail icon, placeholder "you@example.com"); **Password** field (lock icon, "Enter your password", eye toggle); a row with a "Remember me" checkbox and a "Forgot password?" link; full-width violet gradient "Sign In →"; an "or continue with" divider; **three social buttons** in a row — Google, GitHub, LinkedIn (each an outlined card with the brand glyph + label); then "Don't have an account? **Sign up**". Below the card: a 3-item trust row (shield "Secure & Private / Your data is always protected", people "Trusted by 500K+ / Students & professionals", sparkle "AI-Powered / Smarter career growth").
+
+## PDF Page 10 — Sign Up
+- **App page:** Sign Up · **Route:** `/signup` · **Day:** 04
+- Mirrors page 9's two-column structure with different content.
+- Left: public nav; top-right "Already have an account? **Sign in**"; eyebrow "AI-POWERED CAREER OPERATING SYSTEM"; H1 "Create Your Future With **HireLens**" (brand-blue last word); body "Join a platform trusted by 500K+ students and professionals to build better resumes, get real insights, and unlock new opportunities with the power of AI."; a 4-item benefit list (**Build & Optimize** / "Create standout resumes with AI"; **Get Real Insights** / "Check ATS score and improve"; **Match Opportunities** / "Find jobs that fit your skills"; **Grow Your Career** / "Get personalized guidance"). Product-shot collage: a profile card (photo, "Tushar Jadhav", Pune India / email / phone, a vertical section rail Summary/Experience/Skills/Projects/Education/Certifications), a "Professional Summary" panel, a **Skills** chip cloud (React, Node.js, Python, MongoDB, TypeScript, Next.js, Tailwind CSS), an "ATS Score 91/100 ↑ +12%" donut card, an "AI Powered" pill, a Google "Frontend Developer" job card, and a "Better Tools / Brighter Careers" pill. Script accents *"Your Career Starts Here →"* (top) and *"Same You. Bigger Opportunities."* (lower-left). A 3-step tracker: Create Your Profile → Get AI Insights → Unlock Opportunities. Bottom 3-stat row: 500K+, 4.8/5, 95% "Achieve Career Growth".
+  Right (form card): centred logo; H2 "Create your account"; subtitle "Start your journey towards a brighter career."; **Full Name** (person icon, "Alex Rivera"); **Email** (mail icon); **Password** (lock icon, eye toggle, "Create a strong password"); a **consent checkbox** — "I agree to the **Terms of Service** and **Privacy Policy**" (both links); full-width violet gradient "Create Account →"; "or sign up with" divider; Google / GitHub / LinkedIn buttons; "Already have an account? **Sign in**". Same 3-item trust row beneath.
 
 ---
 
-### PDF Page 4 — Profile Settings
-- **App Page**: Profile Settings · **Route**: `/dashboard/settings` · **Day**: 14
-- **Header**: User/settings icon tile, "Profile Settings", subtitle "Manage your personal information, preferences, and account settings."
-- **Script Accent**: *"Keep your profile updated for better opportunities."* + profile card graphic.
-- **Top Tabs Row**: **Personal Info** (active), **Account & Security**, **Preferences**, **Notifications**, **Subscription**.
-- **Main 2-Column Split**:
-  - **Left Form Card — Profile Information**:
-    - "View Public Profile" link.
-    - Avatar section: Circular portrait, camera icon button, "Change Photo", caption "JPG, PNG up to 5MB".
-    - Inputs: Full Name ("Tushar Jadhav"), Email Address ("tushar@example.com" with lock icon + "Linked with Google (cannot be changed)"), Phone Number ("+91 98765 43210"), Location ("Pune, Maharashtra, India"), Headline ("Computer Science Engineering Student", counter `36/120`), About Me textarea (`120/500`).
-    - Education section: College ("Nutan College of Engineering & Research"), Degree ("B.E. in Computer Science"), Year of Graduation ("2027").
-    - Social Links: LinkedIn Profile (icon + URL), GitHub Profile (icon + URL).
-    - Bottom Action: Solid violet "Save Changes" button.
-  - **Right Rail (3 cards)**:
-    - **Profile Completion**: **80%** donut ring, "Great progress! 🎉 Complete your profile to get better job recommendations.", Checklist: ✓ Add profile photo, ✓ Add professional headline, ✓ Add education details, ✓ Add skills (minimum 5), ○ Add work experience, ○ Add LinkedIn profile.
-    - **Skills**: Skill tag cloud (React, TypeScript, Next.js, JavaScript, Tailwind CSS, Node.js, Python, MongoDB, Firebase, Git, HTML, CSS, "+ Add Skill" pill).
-    - **Resume & Documents**: "Manage your default resume and documents", thumbnail of "Tushar_Jadhav_Resume.pdf", green "Default" badge, "Updated 2 days ago • Professional Template", "Change Default Resume" button.
-
----
-
-### PDF Page 5 — Cover Letters
-- **App Page**: Cover Letters · **Route**: `/dashboard/cover-letter` · **Day**: 11
-- **Header**: Document/letter icon tile, "Cover Letters", subtitle "Create tailored, professional cover letters that get you noticed."
-- **Script Accent**: *"Turn your experience into opportunities"* + document graphic.
-- **Top Feature Row (4 highlight cards)**:
-  1. **AI Generated** (sparkle icon, "Create personalized cover letters in seconds.")
-  2. **Multiple Templates** (doc icon, "Choose from professional templates.")
-  3. **Fully Customizable** (sliders icon, "Edit and refine to match your style.")
-  4. **Job Specific** (target icon, "Tailored to the job description and company.")
-- **Main 2-Column Split**:
-  - **Left Form (Tabs: Create New [active], Templates, Saved)**:
-    - **1. Job Details** ("Load from Job Search" link): Job Title ("Frontend Developer"), Company Name ("Google"), Job Description textarea (`342/2000` chars).
-    - **2. Your Content**: Select Resume dropdown ("Tushar_Jadhav_Resume.pdf") + "Upload New" button.
-    - **3. Additional Information (Optional)**: Textarea ("e.g. I am particularly interested in this role because...", `0/500` chars).
-    - Bottom Action: Full-width violet gradient "✨ Generate Cover Letter >" button.
-  - **Right Panel (Cover Letter Preview)**:
-    - Header: Template selector dropdown ("Professional ⌄").
-    - Formatted document paper: Candidate contact header, Date, Recipient address (Hiring Manager, Google, Bengaluru), Salutation, 4 body paragraphs, Sign-off ("Sincerely, Tushar Jadhav").
-    - Action bar: "Edit Content", "Regenerate", "Copy", solid violet "Download PDF".
-
----
-
-### PDF Page 6 — Interview Trainer
-- **App Page**: Interview Trainer · **Route**: `/dashboard/interview-trainer` · **Day**: 10
-- **Header**: People icon tile, "Interview Trainer", subtitle "Practice, improve, and ace your interviews with AI-powered mock interviews.", right action "View Practice History".
-- **Script Accent**: *"Same You. Bigger Opportunities."*
-- **Row 1**: 3 mode cards (Mock Interview, Practice by Topic, Get Feedback) + "Why Practice with AI?" checklist card.
-- **Choose Interview Type**: 5 selectable cards (Technical [active], HR, Aptitude, Company Specific, Custom).
-- **Interview Settings & Focus Areas**: Difficulty Level, Number of Questions, Time per Question selects + removable tag chips (Data Structures, Algorithms, System Design, etc.).
-- **Full-width violet gradient "▶ Start Interview →" bar**.
-- **Bottom Row**: Recent Practice Sessions (scores: 78%, 82%, 70%) and "Your Progress" analytics (77% overall score donut, 4 category bars).
-
----
-
-### PDF Page 7 — Landing Page
-- **App Page**: Landing · **Route**: `/` · **Day**: 02
-- **Public Navigation**: HireLens logo, Product ⌄, Solutions ⌄, Resources ⌄, Pricing, Sign in, "Get Started Free →".
-- **Hero Section**: Eyebrow ("AI-POWERED CAREER OPERATING SYSTEM"), H1 ("Turn Your Potential Into **Opportunity.**"), body, "Get Started Free →" + "▶ Watch Demo", avatar cluster + "500K+ students & professionals...".
-- **Hero Artwork**: Illustration of young professional with backpack looking at city skyline at sunrise, 4 floating cards ("Better Resume", "Dream Job", "Crack Interviews", "Grow Your Skills"), script accent (*"Same You. Bigger Opportunities."*), testimonial card (Tushar Jadhav, 5 stars, quote).
-- **Features Section**: 6-card grid with per-tool colored icon tiles (Resume Builder, ATS Analyzer, Job Search, Cover Letters, Interview Trainer, Career Roadmap).
-- **How It Works**: 3-step horizontal tracker (Upload or Build → Analyze & Improve → Apply & Grow).
-- **Final CTA & Footer**: Promo banner with script accent (*"A Brighter You"*) and complete multi-column SaaS footer.
-
----
-
-### PDF Page 8 — Dashboard / Home
-- **App Page**: Dashboard · **Route**: `/dashboard` · **Day**: 05
-- **Header**: Greeting ("Good morning, Tushar! 👋"), date ("Thu, 18 Sep 2025"), "Stay consistent" nudge card, script accent (*"Same You. Bigger Opportunities."*).
-- **Stat Row (4 cards)**: Resume Score (**88**), Applications (**12**), Interviews (**3**), Profile Views (**47**).
-- **Your Career Journey**: 4-node horizontal stepper (Resume → Applications → Interviews → Dream Job).
-- **Quick Actions**: 5 tool cards with directional arrows (Create Resume, Analyze Resume, Generate Cover Letter, Find Jobs, Interview Practice).
-- **Bottom Row (3 columns)**: Recent Resumes table, Recommended for You suggestions, 30-day Activity Overview multi-line chart.
-- **Bottom AI Banner**: *"Let AI be your career companion."* + *"A Brighter You"*.
-
----
-
-### PDF Page 9 — Resume Builder
-- **App Page**: Resume Builder · **Route**: `/dashboard/builder` · **Day**: 07
-- **Header**: Document icon tile, "Resume Builder", Save, Preview, "Download PDF ⌄".
-- **Script Accent**: *"Same You. Bigger Opportunities."*
-- **4-Column Layout**:
-  1. Sections Navigation Rail (80% complete, section list with checkmarks).
-  2. Personal Information form (inputs with leading icons, Pro Tip card).
-  3. Resume Live Preview (Desktop/Mobile toggle, formatted template).
-  4. Right Rail: AI Suggestions (3 items), Resume Score donut (**88/100**), "Ask AI Agent" card.
-
----
-
-### PDF Page 10 — AI Career Agent
-- **App Page**: AI Career Agent · **Route**: `/dashboard/agent` · **Day**: 06
-- **Left Column (Chat)**: Header with "⊙ Multi-Agent System" badge, conversational thread, live collapsible activity checklist (Reading resume, Analyzing ATS score, etc.), PDF attachment pill, composer with Quick Actions, and model selector chip.
-- **Right Column (Artifact Canvas)**: Filter chips (All, Resume, ATS, Jobs, Cover Letter, Interview), ATS Analysis Result card (88 donut, metric bars, insights), Resume Preview card, Skill Gap Analysis card, and Suggested Jobs mini-cards.
-
----
-
-### PDF Page 11 — ATS Analyzer
-- **App Page**: ATS Analyzer · **Route**: `/dashboard/resume-analyzer` · **Day**: 08
-- **Header**: Blue icon tile, "ATS Analyzer", right action "Analyze History".
-- **Script Accent**: *"Same You. Bigger Opportunities."*
-- **Top Input Row (3 cards)**:
-  1. **Your Resume**: Upload dropzone with attached file pill (red PDF icon, "Tushar_Jadhav_Resume.pdf", "2.4 MB • PDF", green `✓ Ready` badge, ✕).
-  2. **Job Description**: Textarea with character counter `0 / 5000 characters`, "🗑 Clear" button, and 4 sample JD chips (Frontend Developer, Software Engineer, Data Analyst, Product Manager).
-  3. **Tips Rail**: "Tips for better results" checklist + "Need a job description?" link.
-- **Action Bar**: Full-width violet gradient "✨ Analyze Resume" bar.
-- **Results Row (4 columns)**:
-  1. **ATS Score**: Donut 88/100, "Good Match", 4 horizontal bars (Skills 92%, Experience 85%, Education 80%, Formatting 78%).
-  2. **Keyword Analysis**: Pill clouds for **Matched Keywords (18)** in green, **Missing Keywords (6)** in red, and **Suggested Keywords (12)** in amber.
-  3. **Resume Preview**: Live document preview with Desktop/Mobile toggle.
-  4. **Insights Stack**: Key Insights, Improvement Suggestions, and "Improve with AI" promo card.
-
----
-
-### PDF Page 12 — Sign In
-- **App Page**: Sign In · **Route**: `/login` · **Day**: 03
-- **Left Column**: Public nav, headline ("Your Career, **Intelligently** Guided."), 4 feature bullets, floating UI preview collage (91/100 score card, mini resume, match pills, script flourishes: *"Turn Insights Into Opportunities"*, *"A Brighter You"*), and 3-stat strip (500K+, 4.8/5, 95%).
-- **Right Column**: Centered logo, "Welcome back", Email & Password inputs, Remember Me, Forgot Password link, Full-width violet gradient "Sign In →" button, Google / GitHub / LinkedIn social auth buttons, and 3-item security trust strip.
-
----
-
-### PDF Page 13 — Sign Up
-- **App Page**: Sign Up · **Route**: `/signup` · **Day**: 04
-- **Left Column**: Public nav, headline ("Create Your Future With **HireLens**"), 4 benefit bullets, floating UI preview collage (profile, skills cloud, 91/100 donut, Google job card), 3-step timeline, script accents (*"Your Career Starts Here →"*, *"Same You. Bigger Opportunities."*), and 3-stat strip.
-- **Right Column**: Centered logo, "Create your account", Full Name, Email, Password, Terms agreement checkbox, Full-width violet gradient "Create Account →" button, social auth buttons, and 3-item security trust strip.
+## Observations Requiring Product-Owner Input
+1. **No reference exists for Cover Letters, Career Coach, Resume History, or Profile Settings** — all four are live, sidebar-linked pages. Days 11–14 align them to the design system only. Request designs if they exist.
+2. **No mobile or tablet artboards** anywhere in the PDF. Responsive behaviour is inferred, not specified.
+3. **No dark-mode artboards.** The app currently ships a working dark mode (`ThemeProvider`, `ThemeToggle`, `.dark` token block in `globals.css`). See `03_Reference_Conflicts.md` — dark mode must be preserved, and its treatment of the new brand tokens is an inference.
+4. **No empty, loading, or error states** are shown for any page. Every reference screen depicts a fully-populated happy path. This is the single largest source of "do not fabricate data" risk — see `10_Risk_Register_UI.md`.

@@ -30,6 +30,11 @@ Rationale for the redefinition (logged per Project Rule 9, no silent scope creep
 
 **Explicit boundary:** Sprint 10 does **not** absorb the Career Roadmap / Learning Engine. Sprint 10's final trainer report surfaces practice recommendations for the *next interview session* only — it does not generate study plans, map learning resources, or build a chronological skill-acquisition roadmap. That remains slot 10b's scope.
 
+## ⚠️ Sprint 12 Redefinition (Roadmap Amendment)
+
+Slot 12 was **Premium SaaS Features & Payments**. The product owner's directive redefines Sprint 12 as **Real Job Discovery and Intelligent Interview Trainer** (14 days, two workstreams: live Job Search provider integration + Interview Trainer engine enhancement). Payments is **displaced to slot 12b**, not cancelled. This also delivers the job-search provider work that the original Sprint 7 scope promised and Sprint 8 deferred behind `NullJobProvider`. Logged per Project Rule 9 — see `20_Decision_Log.md` ADR-12-01.
+**Audit note (Sprint 12 Day 0):** Sprints 10 and 11 still show "Planned" in earlier versions of this file although their code exists; this package records them as *implementation present, close-out not recorded* rather than asserting completion.
+
 ## Sprint Overview
 
 | # | Title | Est. Days | Difficulty | Status |
@@ -43,10 +48,11 @@ Rationale for the redefinition (logged per Project Rule 9, no silent scope creep
 | 7 | Job Search & Application Tracker | 7 | Medium-Hard | ⚠️ Partially Superseded — job search delivered in Sprint 8; application tracker remains ⬜ Not Started |
 | 8 | CrewAI Multi-Agent System & AI-First Agent Workspace | 10 | Hard | ✅ Complete |
 | 9 | AI Interview Coach — Mock Interview Sessions, Adaptive Follow-Up & Feedback | 10 | Hard | ✅ Complete |
-| 10 | **AI Interview Trainer — Dedicated Multimodal, Voice-First Interview Training** | 10 | Hard | 🟦 Planned (this document) — see "Sprint 10 Redefinition" note below |
+| 10 | **AI Interview Trainer — Dedicated Multimodal, Voice-First Interview Training** | 10 | Hard | ⚠️ Implementation present in repository (verified by Sprint 12 audit); formal close-out **not recorded** — owner to confirm (OQ-01) |
 | 10b | Career Roadmap & Learning Engine (displaced from slot 10) | 6 | Medium | ⬜ Not Started |
-| 11 | Finalized UI Implementation (Premium UI/UX Redesign) | 14 | Medium-Hard | 🟦 Planned (this document) |
-| 12 | Premium SaaS Features & Payments | 7 | Hard | ⬜ Not Started |
+| 11 | Finalized UI Implementation (Premium UI/UX Redesign) | 14 | Medium-Hard | ⚠️ Implementation present in repository (Sprint 11 components and pages verified by Sprint 12 audit); formal close-out **not recorded** — owner to confirm (OQ-01) |
+| 12 | **Real Job Discovery and Intelligent Interview Trainer** | 14 | Hard | 🟦 Architecture proposed (this document) — awaiting owner approval; **implementation not started** |
+| 12b | Premium SaaS Features & Payments (displaced from slot 12) | 7 | Hard | ⬜ Not Started |
 | 13 | Testing, Performance, Security & Optimization | 6 | Medium-Hard | ⬜ Not Started |
 | 14 | Production Launch & Deployment | 6 | Hard | ⬜ Not Started |
 
@@ -81,6 +87,14 @@ Rationale for the redefinition (logged per Project Rule 9, no silent scope creep
 ---
 
 ## Next Sprint (Upcoming)
+
+### Sprint 12 — Real Job Discovery and Intelligent Interview Trainer 🟦 Architecture Proposed — 0% Implementation
+**Goal:** (A) connect the existing Job Search UI to a real provider (Adzuna, pending India-coverage verification) with explainable resume-to-job matching, authenticated saved jobs and application tracking, caching and quota control; (B) make the existing Interview Trainer personalised, mode-specific and adaptive by moving planning, evaluation, session state and reporting to the backend and removing fabricated report data.
+**Key audit findings:** Job Search runs on a hardcoded demo array with literal match scores and localStorage persistence; Interview Trainer defects confirmed (question-count drift 3/5/8 → 5, hardcoded report metrics, mode mismatch, frontend-generated questions, no resume/JD reaching the backend) plus seven more (stream-protocol mismatch, wrong-question evaluation, discarded speech signals, disconnected adaptive state, client-held session, non-mode-aware evaluator, divergent setup flows).
+**Status:** documentation package `Sprint_12/` created; **not approved; not implemented.**
+**See:** `Sprint_12/00_Sprint_12_Master_Plan.md`, `Day_01.md`–`Day_14.md`.
+
+
 
 ### Sprint 10 — AI Interview Trainer: Dedicated Multimodal, Voice-First Interview Training 🟦 Planned — 0% Progress
 **Goal:** Promote interview training from a capability inside the AI Career Agent into a dedicated, first-class HireLens feature with its own navigation entry (`/dashboard/interview-trainer`) and dedicated Interview Room workspace, and add voice-first interaction (AI interviewer speaks via TTS; candidate answers by microphone via STT) plus optional camera-based presence/framing coaching. Universal role support — any user-entered target role, no hardcoded "Software Engineer." Reuses Sprint 9's `interview_manager.py` session engine and the existing Firebase/internal-JWT security boundary rather than rebuilding them. Voice and camera technology patterns are adapted from the JARVIS reference repository — see `16_JARVIS_Reuse_Analysis.md`.
@@ -117,7 +131,10 @@ See "Next Sprint" above. Still fully in the roadmap; displaced from slot 10, not
 
 Full design system refresh: design tokens, component library, accessibility pass (WCAG AA), responsive layout improvements, animation polish. This is the sprint where the "AI Career Operating System" visual identity is locked in. Constraint: no feature work in this sprint — UI only.
 
-### Sprint 12 — Premium SaaS Features & Payments
+### Sprint 12 — Real Job Discovery and Intelligent Interview Trainer
+See "Next Sprint (Upcoming)" above and `Sprint_12/` for full detail (redefined from the original slot-12 scope per the Sprint 12 Redefinition note).
+
+### Sprint 12b — Premium SaaS Features & Payments (displaced)
 Subscription tiers (Free/Pro/Team), Stripe integration, usage metering, rate limiting by tier, feature gating. Architecture: requires a server-side billing layer; likely introduces a Firebase Cloud Function or Next.js API route for webhook handling.
 
 ### Sprint 13 — Testing, Performance, Security & Optimization
