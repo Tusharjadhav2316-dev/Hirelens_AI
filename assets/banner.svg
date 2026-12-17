@@ -1,0 +1,67 @@
+<svg width="1200" height="280" viewBox="0 0 1200 280" fill="none" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="HireLens AI — Flagship Full-Stack Career Platform Banner">
+  <defs>
+    <linearGradient id="bg-grad" x1="0" y1="0" x2="1200" y2="280" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#0B1120"/>
+      <stop offset="100%" stop-color="#111827"/>
+    </linearGradient>
+    <linearGradient id="accent-grad" x1="0" y1="0" x2="1200" y2="0" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#6366F1"/>
+      <stop offset="55%" stop-color="#8B5CF6"/>
+      <stop offset="100%" stop-color="#38BDF8"/>
+    </linearGradient>
+    <radialGradient id="glow" cx="0" cy="0" r="1" gradientUnits="userSpaceOnUse" gradientTransform="translate(1030 90) rotate(140) scale(360 220)">
+      <stop offset="0%" stop-color="#6366F1" stop-opacity="0.24"/>
+      <stop offset="100%" stop-color="#0B1120" stop-opacity="0"/>
+    </radialGradient>
+    <pattern id="grid" width="32" height="32" patternUnits="userSpaceOnUse">
+      <path d="M 32 0 L 0 0 0 32" fill="none" stroke="#1E293B" stroke-width="1" opacity="0.55"/>
+    </pattern>
+  </defs>
+
+  <rect width="1200" height="280" rx="16" fill="url(#bg-grad)"/>
+  <rect width="1200" height="280" rx="16" fill="url(#grid)"/>
+  <rect width="1200" height="280" rx="16" fill="url(#glow)"/>
+  <rect x="1" y="1" width="1198" height="278" rx="15" stroke="#1E293B" stroke-width="2"/>
+  <rect x="0" y="0" width="1200" height="4" rx="2" fill="url(#accent-grad)"/>
+
+  <!-- Brand Mark -->
+  <g transform="translate(56, 56)">
+    <rect width="56" height="56" rx="14" fill="url(#accent-grad)"/>
+    <path d="M18 16H38V21H23V25.5H35V30.5H23V40H18V16Z" fill="#FFFFFF" opacity="0.95"/>
+    <circle cx="38" cy="36" r="5" fill="#E0E7FF"/>
+  </g>
+
+  <!-- Project Index Pill -->
+  <g transform="translate(132, 60)">
+    <rect width="188" height="26" rx="13" fill="#1E1B4B" stroke="#4F46E5" stroke-width="1"/>
+    <text x="16" y="17" fill="#A5B4FC" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="11" font-weight="700" letter-spacing="1.2">01 · FLAGSHIP PROJECT</text>
+  </g>
+
+  <!-- Title & Tagline -->
+  <text x="132" y="122" fill="#F8FAFC" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="40" font-weight="800" letter-spacing="-0.6">HireLens AI</text>
+  <text x="56" y="176" fill="#CBD5E1" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="19" font-weight="400">Deterministic ATS resume evaluation, JD matching, and CrewAI career workflows.</text>
+
+  <!-- Stack Pills -->
+  <g transform="translate(56, 210)" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="12" font-weight="600">
+    <rect x="0" y="0" width="106" height="30" rx="8" fill="#0F172A" stroke="#334155"/>
+    <text x="53" y="19" fill="#E2E8F0" text-anchor="middle">Next.js 16</text>
+
+    <rect x="118" y="0" width="94" height="30" rx="8" fill="#0F172A" stroke="#334155"/>
+    <text x="165" y="19" fill="#E2E8F0" text-anchor="middle">React 19</text>
+
+    <rect x="224" y="0" width="108" height="30" rx="8" fill="#0F172A" stroke="#334155"/>
+    <text x="278" y="19" fill="#E2E8F0" text-anchor="middle">TypeScript</text>
+
+    <rect x="344" y="0" width="96" height="30" rx="8" fill="#0F172A" stroke="#334155"/>
+    <text x="392" y="19" fill="#E2E8F0" text-anchor="middle">FastAPI</text>
+
+    <rect x="452" y="0" width="88" height="30" rx="8" fill="#0F172A" stroke="#334155"/>
+    <text x="496" y="19" fill="#E2E8F0" text-anchor="middle">CrewAI</text>
+
+    <rect x="552" y="0" width="98" height="30" rx="8" fill="#0F172A" stroke="#334155"/>
+    <text x="601" y="19" fill="#E2E8F0" text-anchor="middle">Firebase</text>
+
+    <rect x="662" y="0" width="118" height="30" rx="8" fill="#0F172A" stroke="#334155"/>
+    <text x="721" y="19" fill="#E2E8F0" text-anchor="middle">OpenRouter</text>
+  </g>
+</svg>
