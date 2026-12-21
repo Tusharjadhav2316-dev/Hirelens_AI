@@ -106,7 +106,7 @@ export default function TopHeader({ onMenuClick }: TopHeaderProps) {
                 {displayName}
               </p>
               <p className="text-[10px] text-slate-500 dark:text-slate-400">
-                Student • CSE
+                Career Workspace
               </p>
             </div>
             <ChevronDown className="w-3.5 h-3.5 text-slate-400 dark:text-slate-500 hidden sm:block" />

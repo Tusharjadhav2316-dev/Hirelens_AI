@@ -9,6 +9,7 @@ interface InterviewProgressPanelProps {
     targetRole: string;
     currentIndex: number;
     totalQuestions: number;
+    answeredCount?: number;
     difficulty: string;
     trainingMode: "coaching" | "realistic_mock";
     turnPhase: TurnPhase;
@@ -20,6 +21,7 @@ export const InterviewProgressPanel: React.FC<InterviewProgressPanelProps> = ({
     targetRole,
     currentIndex,
     totalQuestions,
+    answeredCount,
     difficulty,
     trainingMode,
     turnPhase,
@@ -28,7 +30,13 @@ export const InterviewProgressPanel: React.FC<InterviewProgressPanelProps> = ({
 }) => {
     const isPaused = turnPhase === "PAUSED";
     const isCompleted = turnPhase === "COMPLETED";
-    const progressPercent = Math.min(100, Math.round(((currentIndex + (isCompleted ? 1 : 0)) / Math.max(1, totalQuestions)) * 100));
+    const resolvedCompletedCount =
+        typeof answeredCount === "number"
+            ? Math.max(0, Math.min(totalQuestions, answeredCount))
+            : Math.max(0, Math.min(totalQuestions, currentIndex + (isCompleted ? 1 : 0)));
+    const progressPercent = isCompleted
+        ? Math.min(100, Math.round((resolvedCompletedCount / Math.max(1, totalQuestions)) * 100))
+        : Math.min(100, Math.round((currentIndex / Math.max(1, totalQuestions)) * 100));
 
     const getPhaseBadge = () => {
         switch (turnPhase) {
@@ -76,14 +84,16 @@ export const InterviewProgressPanel: React.FC<InterviewProgressPanelProps> = ({
                         </button>
                     )}
 
-                    <button
-                        type="button"
-                        onClick={onEndInterview}
-                        className="flex items-center gap-1 px-2.5 py-1 text-xs font-medium text-red-400 hover:text-red-300 bg-red-500/10 hover:bg-red-500/20 border border-red-500/20 rounded-lg transition-colors"
-                    >
-                        <LogOut className="w-3.5 h-3.5" />
-                        <span>End Interview</span>
-                    </button>
+                    {!isCompleted && (
+                        <button
+                            type="button"
+                            onClick={onEndInterview}
+                            className="flex items-center gap-1 px-2.5 py-1 text-xs font-medium text-red-400 hover:text-red-300 bg-red-500/10 hover:bg-red-500/20 border border-red-500/20 rounded-lg transition-colors"
+                        >
+                            <LogOut className="w-3.5 h-3.5" />
+                            <span>End Interview</span>
+                        </button>
+                    )}
                 </div>
             </div>
 
@@ -91,7 +101,9 @@ export const InterviewProgressPanel: React.FC<InterviewProgressPanelProps> = ({
             <div className="space-y-1.5">
                 <div className="flex items-center justify-between text-xs text-slate-400">
                     <span>
-                        Question {isCompleted ? totalQuestions : currentIndex + 1} of {totalQuestions}
+                        {isCompleted
+                            ? `${resolvedCompletedCount} of ${totalQuestions} Completed`
+                            : `Question ${currentIndex + 1} of ${totalQuestions}`}
                     </span>
                     <span className="font-semibold text-slate-300">{progressPercent}%</span>
                 </div>

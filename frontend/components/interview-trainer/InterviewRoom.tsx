@@ -1,17 +1,29 @@
 "use client";
 
 import React, { useState, useEffect, useCallback, useRef } from "react";
-import { InterviewTrainerSession, Artifact, QuestionAskedRecord, TrainerAnswerRecord } from "@/types/agent";
+import {
+    InterviewTrainerSession,
+    Artifact,
+    QuestionAskedRecord,
+    TrainerInterviewReportArtifactData,
+} from "@/types/agent";
+import type { AptitudeStructuredPayload } from "@/components/interview-trainer/AptitudeAnswerInput";
 import { useInterviewAudioPlayer } from "@/hooks/useInterviewAudioPlayer";
 import { useInterviewMicrophone } from "@/hooks/useInterviewMicrophone";
 import { useInterviewCamera } from "@/hooks/useInterviewCamera";
 import { computeSpeechSignals } from "@/lib/speech/computeSpeechSignals";
+import {
+    submitInterviewAnswer,
+    completeInterviewSession,
+    patchInterviewStatus,
+} from "@/lib/interviewSessionClient";
 import { MicrophoneControl } from "@/components/interview-trainer/MicrophoneControl";
 import { VoiceOutputControl } from "@/components/interview-trainer/VoiceOutputControl";
 import { CameraPreview } from "@/components/interview-trainer/CameraPreview";
 import { InterviewProgressPanel, TurnPhase } from "@/components/interview-trainer/InterviewProgressPanel";
 import { ArtifactRenderer } from "@/components/agent/ArtifactRenderer";
 import { auth } from "@/lib/firebase";
+import { AlertCircle, History } from "lucide-react";
 
 interface InterviewRoomProps {
     initialSession: InterviewTrainerSession;
@@ -19,7 +31,12 @@ interface InterviewRoomProps {
     onDeleteSession?: () => void;
 }
 
-const MAX_QUESTIONS_PER_SESSION = 5;
+function makeClientRequestId(): string {
+    if (typeof crypto !== "undefined" && typeof crypto.randomUUID === "function") {
+        return crypto.randomUUID();
+    }
+    return `req_${Date.now()}_${Math.random().toString(36).slice(2, 10)}`;
+}
 
 export const InterviewRoom: React.FC<InterviewRoomProps> = ({
     initialSession,
@@ -27,11 +44,19 @@ export const InterviewRoom: React.FC<InterviewRoomProps> = ({
     onDeleteSession,
 }) => {
     const [session, setSession] = useState<InterviewTrainerSession>(initialSession);
-    const [turnPhase, setTurnPhase] = useState<TurnPhase>("SETUP");
+    const [turnPhase, setTurnPhase] = useState<TurnPhase>(
+        initialSession.status === "completed"
+            ? "COMPLETED"
+            : initialSession.status === "paused"
+            ? "PAUSED"
+            : "SETUP"
+    );
     const [currentArtifact, setCurrentArtifact] = useState<Artifact | null>(null);
     const [isSubmitting, setIsSubmitting] = useState(false);
+    const [turnError, setTurnError] = useState<string | null>(null);
+    const [draftAnswer, setDraftAnswer] = useState<string>("");
+    const [retryingQuestionId, setRetryingQuestionId] = useState<string | null>(null);
 
-    // Media Hooks
     const audioPlayer = useInterviewAudioPlayer();
     const mic = useInterviewMicrophone({
         authGetter: async () => {
@@ -40,192 +65,96 @@ export const InterviewRoom: React.FC<InterviewRoomProps> = ({
     });
     const camera = useInterviewCamera();
 
-    // Guards against duplicate report generation
-    const isReportGeneratedRef = useRef(false);
+    const isReportGeneratedRef = useRef(initialSession.status === "completed");
+    const [reportFailed, setReportFailed] = useState(false);
+    const pendingNextRef = useRef<{ type: "question" | "complete"; question?: QuestionAskedRecord } | null>(null);
+    const lastSubmittedQuestionRef = useRef<QuestionAskedRecord | null>(null);
+    const retryingQuestionRef = useRef<QuestionAskedRecord | null>(null);
+    const clientRequestIdRef = useRef<string | null>(null);
+    const questionShownAtRef = useRef<number>(Date.now());
 
-    // Synchronize current question from session
-    const activeQuestion: QuestionAskedRecord | undefined = session.questions_asked[session.question_index] || session.questions_asked[session.questions_asked.length - 1];
+    const isLegacyV1 = (session.schema_version ?? 2) === 1;
+    const isReadOnlyLegacy = isLegacyV1 && session.status === "completed";
 
-    // Helper to persist turn update to Firestore API
-    const patchSessionTurn = useCallback(async (question: QuestionAskedRecord, answerRecord: TrainerAnswerRecord) => {
-        try {
-            const token = await auth.currentUser?.getIdToken();
-            if (!token) return;
+    // Server-authoritative active question resolution
+    const activeQuestion: QuestionAskedRecord | undefined =
+        session.questions_asked.find((q) => q.id === session.active_question_id) ||
+        session.questions_asked[session.question_index] ||
+        session.questions_asked[session.questions_asked.length - 1];
 
-            await fetch("/api/interview/session", {
-                method: "PATCH",
-                headers: {
-                    "Content-Type": "application/json",
-                    Authorization: `Bearer ${token}`,
+    const plannedTotal =
+        session.planned_question_count ||
+        Math.max(1, session.questions_asked.length);
+
+    const baseQuestions = session.questions_asked.filter(
+        (q) => q.kind !== "follow_up" && !String(q.id).includes("_followup")
+    );
+    const retryingBaseIndex = retryingQuestionId
+        ? baseQuestions.findIndex((q) => q.id === retryingQuestionId)
+        : -1;
+
+    const presentQuestion = useCallback(
+        (
+            q: QuestionAskedRecord,
+            overrideSession?: InterviewTrainerSession,
+            isFollowUp = false,
+            overrideQuestionIndex?: number
+        ) => {
+            const s = overrideSession || session;
+            clientRequestIdRef.current = makeClientRequestId();
+            questionShownAtRef.current = Date.now();
+            setTurnError(null);
+            setDraftAnswer("");
+            const isPausedState = s.status === "paused" || s.phase === "paused";
+            setTurnPhase(isPausedState ? "PAUSED" : "AI_SPEAKING");
+
+            const rawBaseIdx = s.base_completed ?? s.question_index;
+            const resolvedCardIndex =
+                typeof overrideQuestionIndex === "number"
+                    ? Math.max(0, overrideQuestionIndex)
+                    : isFollowUp || q.kind === "follow_up" || String(q.id).includes("_followup")
+                    ? Math.max(0, rawBaseIdx - 1)
+                    : rawBaseIdx;
+
+            const qArtifact: Artifact = {
+                type: "trainer_question_card",
+                data: {
+                    session_id: s.session_id,
+                    target_role: s.target_role,
+                    question_index: resolvedCardIndex,
+                    active_question: q,
+                    is_follow_up: isFollowUp,
+                    difficulty: s.difficulty,
+                    training_mode: s.training_mode,
+                    time_per_question_seconds: s.time_per_question_seconds,
                 },
-                body: JSON.stringify({
-                    sessionId: session.session_id,
-                    action: "append_turn",
-                    question,
-                    answer_record: answerRecord,
-                }),
-            });
-        } catch (err) {
-            console.warn("[InterviewRoom] Failed to persist turn update:", err);
-        }
-    }, [session.session_id]);
-
-    // Present current question and speak via TTS if enabled
-    const presentQuestion = useCallback((q: QuestionAskedRecord, isFollowUp = false) => {
-        setTurnPhase("AI_SPEAKING");
-
-        const qArtifact: Artifact = {
-            type: "trainer_question_card",
-            data: {
-                session_id: session.session_id,
-                target_role: session.target_role,
-                question_index: session.question_index,
-                active_question: q,
-                is_follow_up: isFollowUp,
-                difficulty: session.difficulty,
-                training_mode: session.training_mode,
-            },
-        };
-        setCurrentArtifact(qArtifact);
-
-        // Speak question if voice enabled
-        if (session.voice_enabled && !audioPlayer.isMuted) {
-            audioPlayer.speak(q.question, {
-                onEnd: () => {
-                    setTurnPhase("LISTENING");
-                },
-                onError: () => {
-                    setTurnPhase("LISTENING");
-                },
-            });
-        } else {
-            setTurnPhase("LISTENING");
-        }
-    }, [session, audioPlayer]);
-
-    // Submit candidate answer (from voice STT transcript or typed response)
-    const handleSubmitAnswer = useCallback(async (answerText: string) => {
-        if (!answerText || isSubmitting || !activeQuestion) return;
-
-        setIsSubmitting(true);
-        setTurnPhase("PROCESSING");
-        audioPlayer.stopSpeaking();
-
-        // 1. Stop vision sampling and collect visual signals
-        const visualSignals = camera.stopSamplingAndGetSignals();
-
-        // 2. Compute deterministic speech signals
-        const speechSignals = computeSpeechSignals(
-            answerText,
-            mic.recordingDuration > 0 ? mic.recordingDuration : undefined
-        );
-
-        try {
-            const token = await auth.currentUser?.getIdToken();
-            if (!token) {
-                throw new Error("Authentication required");
-            }
-
-            // 3. Send to Route 4t agent engine
-            const response = await fetch("/api/agent/chat", {
-                method: "POST",
-                headers: {
-                    "Content-Type": "application/json",
-                    Authorization: `Bearer ${token}`,
-                },
-                body: JSON.stringify({
-                    messages: [{ role: "user", content: answerText }],
-                    trainer_session: session,
-                    speech_signals: speechSignals,
-                    visual_signals: visualSignals,
-                }),
-            });
-
-            if (!response.ok) {
-                throw new Error(`Engine evaluation failed (${response.status})`);
-            }
-
-            // Process NDJSON event stream
-            const reader = response.body?.getReader();
-            const decoder = new TextDecoder();
-            let accumulatedArtifact: Artifact | null = null;
-
-            if (reader) {
-                let buffer = "";
-                while (true) {
-                    const { done, value } = await reader.read();
-                    if (done) break;
-                    buffer += decoder.decode(value, { stream: true });
-                    const lines = buffer.split("\n");
-                    buffer = lines.pop() || "";
-
-                    for (const line of lines) {
-                        if (!line.trim()) continue;
-                        try {
-                            const event = JSON.parse(line);
-                            if (event.event === "artifact_generated" && event.data?.artifact) {
-                                accumulatedArtifact = event.data.artifact;
-                                setCurrentArtifact(accumulatedArtifact);
-                            }
-                        } catch (_) {}
-                    }
-                }
-            }
-
-            // 4. Update session state with answer record
-            const answerRec: TrainerAnswerRecord = {
-                question_id: activeQuestion.id,
-                answer: answerText,
-                feedback: (accumulatedArtifact?.data as any)?.feedback || {},
-                speech_signals: speechSignals || undefined,
-                visual_signals: visualSignals || undefined,
-                submitted_at: new Date().toISOString(),
             };
+            setCurrentArtifact(qArtifact);
 
-            await patchSessionTurn(activeQuestion, answerRec);
+            if (isPausedState) {
+                setTurnPhase("PAUSED");
+            } else if (s.voice_enabled && !audioPlayer.isMuted) {
+                audioPlayer.speak(q.question, {
+                    onEnd: () => setTurnPhase("LISTENING"),
+                    onError: () => setTurnPhase("LISTENING"),
+                });
+            } else {
+                setTurnPhase("LISTENING");
+            }
+        },
+        [session, audioPlayer]
+    );
 
-            setSession((prev) => {
-                const nextAnswers = [...prev.answers_given, answerRec];
-                const updated = { ...prev, answers_given: nextAnswers };
-                onSessionUpdated?.(updated);
-                return updated;
+    const handleCompleteInterview = useCallback(async () => {
+        setTurnError(null);
+        if (isReportGeneratedRef.current && session.final_report) {
+            setTurnPhase("COMPLETED");
+            setCurrentArtifact({
+                type: "trainer_interview_report",
+                data: session.final_report as unknown as TrainerInterviewReportArtifactData,
             });
-
-            setTurnPhase("FEEDBACK");
-
-        } catch (err: any) {
-            console.error("[InterviewRoom] Error evaluating answer:", err);
-            setTurnPhase("LISTENING");
-        } finally {
-            setIsSubmitting(false);
-            mic.reset();
-        }
-    }, [activeQuestion, isSubmitting, audioPlayer, camera, mic, session, patchSessionTurn, onSessionUpdated]);
-
-    // Handle retry of the current question
-    const handleRetryQuestion = useCallback(() => {
-        if (!activeQuestion) return;
-        presentQuestion(activeQuestion, false);
-    }, [activeQuestion, presentQuestion]);
-
-    // Advance to next question or complete interview
-    const handleContinueInterview = useCallback(async () => {
-        const nextIndex = session.question_index + 1;
-
-        if (nextIndex >= MAX_QUESTIONS_PER_SESSION || nextIndex >= session.questions_asked.length) {
-            // Complete Interview
-            handleCompleteInterview();
             return;
         }
-
-        const nextQ = session.questions_asked[nextIndex];
-        setSession((prev) => ({ ...prev, question_index: nextIndex }));
-        presentQuestion(nextQ, false);
-    }, [session, presentQuestion]);
-
-    // Complete interview & generate final report
-    const handleCompleteInterview = useCallback(async () => {
-        if (isReportGeneratedRef.current) return;
         isReportGeneratedRef.current = true;
 
         setTurnPhase("COMPLETED");
@@ -233,126 +162,227 @@ export const InterviewRoom: React.FC<InterviewRoomProps> = ({
         mic.stopRecording();
         camera.stopCamera();
 
-        // Build qualitative final report
-        const reportData = {
-            session_id: session.session_id,
-            target_role: session.target_role,
-            training_mode: session.training_mode,
-            questions_asked: session.answers_given.length || session.questions_asked.length,
-            readiness_by_category: {
-                "Technical Depth": "Strong",
-                "Communication & Clarity": "Moderate",
-                "Problem Solving": "Strong",
-            },
-            strengths: [
-                "Demonstrated clear technical domain terminology",
-                "Provided structured situational context for past experiences",
-            ],
-            improvement_areas: [
-                "Include more measurable quantitative metrics in outcome descriptions",
-                "Keep introductory context concise before addressing technical decisions",
-            ],
-            priority_topics: ["System Architecture Trade-offs", "Cross-functional Collaboration"],
-            communication_summary: {
-                avg_words_per_minute: 145,
-                total_fillers: 4,
-                pace_assessment: "Balanced pace",
-                actionable_tip: "Take brief deliberate pauses to organize key thoughts.",
-            },
-            visual_summary: session.camera_enabled ? {
-                camera_enabled: true,
-                face_detected_ratio: 0.95,
-                out_of_frame_events: 0,
-                framing_note: "Maintained good centered framing at eye level",
-            } : undefined,
-            completed_at: new Date().toISOString(),
-        };
-
-        const reportArtifact: Artifact = {
-            type: "trainer_interview_report",
-            data: reportData as any,
-        };
-
-        setCurrentArtifact(reportArtifact);
-
-        // Update status in Firestore
         try {
-            const token = await auth.currentUser?.getIdToken();
-            if (token) {
-                await fetch("/api/interview/session", {
-                    method: "PATCH",
-                    headers: {
-                        "Content-Type": "application/json",
-                        Authorization: `Bearer ${token}`,
-                    },
-                    body: JSON.stringify({
-                        sessionId: session.session_id,
-                        action: "save_report",
-                        final_report: reportData,
-                    }),
-                });
-            }
-        } catch (_) {}
-    }, [session, audioPlayer, mic, camera]);
+            setReportFailed(false);
+            const { session: completedSession, report } = await completeInterviewSession(session.session_id);
+            setSession(completedSession);
+            onSessionUpdated?.(completedSession);
+            setCurrentArtifact({
+                type: "trainer_interview_report",
+                data: report as unknown as TrainerInterviewReportArtifactData,
+            });
+        } catch (err: unknown) {
+            isReportGeneratedRef.current = false;
+            setReportFailed(true);
+            setTurnError(err instanceof Error ? err.message : "Failed to finalize session report. Please retry.");
+        }
+    }, [session.session_id, session.final_report, audioPlayer, mic, camera, onSessionUpdated]);
 
-    // Toggle Pause/Resume
-    const handleTogglePause = useCallback(() => {
-        if (turnPhase === "PAUSED") {
-            setTurnPhase("LISTENING");
-        } else {
-            setTurnPhase("PAUSED");
+    const handleSubmitAnswer = useCallback(
+        async (
+            answerText: string,
+            structured?: AptitudeStructuredPayload,
+            elapsedMs?: number
+        ) => {
+            const targetQuestion = retryingQuestionRef.current || activeQuestion;
+            const isRetrySubmission = Boolean(
+                retryingQuestionRef.current && targetQuestion && retryingQuestionRef.current.id === targetQuestion.id
+            );
+            const cleanAnswer = answerText.trim();
+            if (!cleanAnswer || isSubmitting || !targetQuestion || isReadOnlyLegacy) return;
+
+            setIsSubmitting(true);
+            setTurnError(null);
+            setDraftAnswer(cleanAnswer);
+            setTurnPhase("PROCESSING");
             audioPlayer.stopSpeaking();
-            mic.stopRecording();
-        }
-    }, [turnPhase, audioPlayer, mic]);
 
-    // Initialize Room on Mount
+            const isAptitude = session.interview_mode === "aptitude";
+            const rawVisual = !isAptitude && session.camera_enabled ? camera.stopSamplingAndGetSignals() : null;
+            const visualSignals = rawVisual && rawVisual.camera_enabled ? rawVisual : null;
+            const speechSignals =
+                !isAptitude && mic.recordingDuration > 0
+                    ? computeSpeechSignals(cleanAnswer, mic.recordingDuration)
+                    : null;
+            const timeTakenMs =
+                typeof elapsedMs === "number" && Number.isFinite(elapsedMs)
+                    ? Math.max(0, Math.round(elapsedMs))
+                    : Math.max(0, Date.now() - questionShownAtRef.current);
+            const clientRequestId = clientRequestIdRef.current || makeClientRequestId();
+            clientRequestIdRef.current = clientRequestId;
+
+            try {
+                const resp = await submitInterviewAnswer(session.session_id, {
+                    questionId: targetQuestion.id,
+                    answerText: cleanAnswer,
+                    selectedOption: structured?.selectedOption ?? null,
+                    numericValue: structured?.numericValue ?? null,
+                    clientRequestId,
+                    timeTakenMs,
+                    isRetry: isRetrySubmission,
+                    speechSignals: speechSignals as unknown as Record<string, unknown> | null,
+                    visualSignals: visualSignals as unknown as Record<string, unknown> | null,
+                });
+
+                retryingQuestionRef.current = null;
+                setRetryingQuestionId(null);
+                lastSubmittedQuestionRef.current = targetQuestion;
+                clientRequestIdRef.current = null;
+                setDraftAnswer("");
+                pendingNextRef.current = resp.next;
+                setSession(resp.session);
+                onSessionUpdated?.(resp.session);
+
+                if (resp.evaluation || resp.aptitude_result) {
+                    const isFollowUpTurn =
+                        targetQuestion.kind === "follow_up" ||
+                        String(targetQuestion.id).includes("_followup");
+                    const feedbackArtifact: Artifact = {
+                        type: "trainer_answer_feedback",
+                        data: {
+                            session_id: resp.session.session_id,
+                            feedback: resp.evaluation
+                                ? {
+                                      strengths: resp.evaluation.strengths,
+                                      improvements: resp.evaluation.improvements,
+                                      suggested_answer_direction: resp.evaluation.suggested_direction,
+                                      dimensions: resp.evaluation.dimensions,
+                                      star_applicable: resp.evaluation.star_applicable ?? null,
+                                  }
+                                : {},
+                            aptitude_result: resp.aptitude_result || null,
+                            speech_signals: speechSignals || null,
+                            visual_signals: visualSignals || null,
+                            retry_offered: Boolean(resp.retry_offered),
+                            is_follow_up: isFollowUpTurn,
+                            next_question: resp.next.question || null,
+                            difficulty: resp.session.difficulty,
+                            training_mode: resp.session.training_mode,
+                        },
+                    };
+                    setCurrentArtifact(feedbackArtifact);
+                    setTurnPhase("FEEDBACK");
+                } else {
+                    // Realistic mock: do not reveal intermediate feedback
+                    if (resp.next.type === "complete") {
+                        await handleCompleteInterview();
+                    } else if (resp.next.question) {
+                        const isFu =
+                            resp.next.question.kind === "follow_up" ||
+                            String(resp.next.question.id).includes("_followup");
+                        presentQuestion(resp.next.question, resp.session, isFu);
+                    }
+                }
+            } catch (err: unknown) {
+                console.error("[InterviewRoom] Authoritative answer submission failed:", err);
+                setTurnError(
+                    err instanceof Error
+                        ? err.message
+                        : "Failed to evaluate or save answer. Your response has been kept — click Retry."
+                );
+                setTurnPhase("LISTENING");
+            } finally {
+                setIsSubmitting(false);
+                mic.reset();
+            }
+        },
+        [
+            activeQuestion,
+            isSubmitting,
+            isReadOnlyLegacy,
+            audioPlayer,
+            camera,
+            mic,
+            session.session_id,
+            session.interview_mode,
+            session.camera_enabled,
+            onSessionUpdated,
+            handleCompleteInterview,
+            presentQuestion,
+        ]
+    );
+
+    const handleRetryQuestion = useCallback(() => {
+        const qToRetry = lastSubmittedQuestionRef.current || activeQuestion;
+        if (!qToRetry || session.training_mode !== "coaching") return;
+        const baseIdx = baseQuestions.findIndex((q) => q.id === qToRetry.id);
+        retryingQuestionRef.current = qToRetry;
+        setRetryingQuestionId(qToRetry.id);
+        pendingNextRef.current = null;
+        presentQuestion(qToRetry, session, false, baseIdx >= 0 ? baseIdx : 0);
+    }, [activeQuestion, baseQuestions, presentQuestion, session]);
+
+    const handleContinueInterview = useCallback(async () => {
+        retryingQuestionRef.current = null;
+        setRetryingQuestionId(null);
+        const nextAction = pendingNextRef.current;
+        pendingNextRef.current = null;
+
+        if (nextAction?.type === "complete") {
+            await handleCompleteInterview();
+            return;
+        }
+        if (nextAction?.question) {
+            const isFu =
+                nextAction.question.kind === "follow_up" ||
+                String(nextAction.question.id).includes("_followup");
+            presentQuestion(nextAction.question, undefined, isFu);
+            return;
+        }
+        if (session.phase === "reporting") {
+            await handleCompleteInterview();
+            return;
+        }
+        if (activeQuestion) {
+            const isFu =
+                activeQuestion.kind === "follow_up" ||
+                String(activeQuestion.id).includes("_followup");
+            presentQuestion(activeQuestion, undefined, isFu);
+        }
+    }, [handleCompleteInterview, presentQuestion, session.phase, activeQuestion]);
+
+    const handleTogglePause = useCallback(async () => {
+        const nextPaused = turnPhase !== "PAUSED";
+        try {
+            const updated = await patchInterviewStatus(
+                session.session_id,
+                nextPaused ? "paused" : "in_progress"
+            );
+            setSession(updated);
+            onSessionUpdated?.(updated);
+            if (nextPaused) {
+                setTurnPhase("PAUSED");
+                audioPlayer.stopSpeaking();
+                mic.stopRecording();
+            } else {
+                setTurnPhase("LISTENING");
+            }
+        } catch (err: unknown) {
+            setTurnError(err instanceof Error ? err.message : "Could not update pause state.");
+        }
+    }, [turnPhase, session.session_id, audioPlayer, mic, onSessionUpdated]);
+
     useEffect(() => {
-        let activeQList = session.questions_asked;
-        if (!activeQList || activeQList.length === 0) {
-            const timestamp = Date.now();
-            const roleName = session.target_role || "Candidate";
-            activeQList = [
-                {
-                    id: `q_${timestamp}_1`,
-                    question: `Tell me about your background and what excites you about pursuing a career as a ${roleName}.`,
-                    category: "Domain Knowledge",
-                    difficulty: session.difficulty,
-                },
-                {
-                    id: `q_${timestamp}_2`,
-                    question: `What is the most challenging problem or scenario you have encountered in your work as a ${roleName}, and how did you resolve it?`,
-                    category: "Problem Solving",
-                    difficulty: session.difficulty,
-                },
-                {
-                    id: `q_${timestamp}_3`,
-                    question: `Describe a situation where you had to collaborate under tight deadlines or manage conflicting priorities. What was your approach?`,
-                    category: "Behavioral & Leadership",
-                    difficulty: session.difficulty,
-                },
-                {
-                    id: `q_${timestamp}_4`,
-                    question: `How do you measure success and maintain high standards when executing responsibilities for ${roleName}?`,
-                    category: "Operational Execution",
-                    difficulty: session.difficulty,
-                },
-                {
-                    id: `q_${timestamp}_5`,
-                    question: `Where do you see trends in ${roleName} heading in the next few years, and how do you continuously upskill?`,
-                    category: "Adaptability & Strategy",
-                    difficulty: session.difficulty,
-                },
-            ];
-            setSession((prev) => ({ ...prev, questions_asked: activeQList }));
+        if (session.status === "completed" && session.final_report) {
+            setTurnPhase("COMPLETED");
+            setCurrentArtifact({
+                type: "trainer_interview_report",
+                data: session.final_report as unknown as TrainerInterviewReportArtifactData,
+            });
+            return;
         }
 
-        const initialQ = activeQList[session.question_index || 0] || activeQList[0];
-        if (initialQ) {
-            presentQuestion(initialQ);
+        if (session.phase === "reporting") {
+            handleCompleteInterview();
+            return;
         }
 
-        // Auto-enable camera if configured
+        if (activeQuestion) {
+            presentQuestion(activeQuestion, session);
+        } else {
+            setTurnError("This session has no planned questions available.");
+        }
+
         if (session.camera_enabled) {
             camera.startCamera();
         }
@@ -363,7 +393,6 @@ export const InterviewRoom: React.FC<InterviewRoomProps> = ({
         };
     }, []);
 
-    // Camera sampling lifecycle tied to LISTENING turn state
     useEffect(() => {
         if (turnPhase === "LISTENING" && camera.isCameraActive) {
             camera.startSampling();
@@ -372,11 +401,98 @@ export const InterviewRoom: React.FC<InterviewRoomProps> = ({
 
     return (
         <div className="w-full max-w-6xl mx-auto space-y-6 pb-12">
-            {/* Top Progress & Status Bar */}
+            {isLegacyV1 && (
+                <div className="flex items-center gap-2.5 p-3 rounded-xl bg-amber-500/10 border border-amber-500/30 text-xs text-amber-200">
+                    <History className="w-4 h-4 shrink-0 text-amber-400" />
+                    <span>
+                        Legacy Session ({session.legacy_label || "Generated before Sprint 12"}). Existing answers are preserved read-only.
+                    </span>
+                </div>
+            )}
+
+            {session.interview_mode === "company_specific" && (
+                <div className="flex items-center gap-2 p-2.5 rounded-xl bg-indigo-500/10 border border-indigo-500/30 text-[11px] text-indigo-200">
+                    <span className="font-semibold text-indigo-300">Practice Notice:</span>
+                    <span>Questions are AI-generated practice questions, not actual company questions.</span>
+                </div>
+            )}
+
+            {Array.isArray(session.plan_notes) && session.plan_notes.length > 0 && (
+                <div className="flex flex-wrap items-center gap-2 p-2.5 rounded-xl bg-slate-900/70 border border-slate-800 text-[11px] text-slate-300">
+                    {session.plan_notes
+                        .filter(
+                            (note) =>
+                                !(
+                                    session.interview_mode === "company_specific" &&
+                                    note.toLowerCase().includes("not actual company questions")
+                                )
+                        )
+                        .map((note, idx) => (
+                            <span key={idx} className="px-2 py-0.5 rounded-md bg-slate-800 text-slate-300">
+                                {note}
+                            </span>
+                        ))}
+                </div>
+            )}
+
+            {turnError && (
+                <div
+                    role="alert"
+                    className="flex items-center justify-between gap-3 p-3.5 rounded-xl bg-rose-500/10 border border-rose-500/30 text-xs text-rose-200"
+                >
+                    <div className="flex items-center gap-2">
+                        <AlertCircle className="w-4 h-4 shrink-0 text-rose-400" />
+                        <span>{turnError}</span>
+                    </div>
+                    <div className="flex items-center gap-2 shrink-0">
+                        {reportFailed && (
+                            <button
+                                type="button"
+                                onClick={handleCompleteInterview}
+                                className="px-3 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-white font-semibold"
+                            >
+                                Generate Report
+                            </button>
+                        )}
+                        {draftAnswer &&
+                            !isSubmitting &&
+                            !reportFailed &&
+                            !turnError.includes("INVALID_ANSWER") &&
+                            !turnError.toLowerCase().includes("fewer than 8 words") && (
+                                <button
+                                    type="button"
+                                    onClick={() => handleSubmitAnswer(draftAnswer)}
+                                    className="px-3 py-1.5 rounded-lg bg-rose-600 hover:bg-rose-500 text-white font-semibold"
+                                >
+                                    Retry Answer
+                                </button>
+                            )}
+                        <button
+                            type="button"
+                            onClick={() => setTurnError(null)}
+                            className="px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 font-medium"
+                        >
+                            {turnError.includes("INVALID_ANSWER") || turnError.toLowerCase().includes("fewer than 8 words")
+                                ? "Edit Answer"
+                                : "Dismiss"}
+                        </button>
+                    </div>
+                </div>
+            )}
+
             <InterviewProgressPanel
                 targetRole={session.target_role}
-                currentIndex={session.question_index}
-                totalQuestions={Math.max(1, session.questions_asked.length)}
+                currentIndex={
+                    retryingBaseIndex >= 0
+                        ? retryingBaseIndex
+                        : turnPhase === "FEEDBACK" ||
+                          activeQuestion?.kind === "follow_up" ||
+                          String(activeQuestion?.id || "").includes("_followup")
+                        ? Math.max(0, Math.min((session.base_completed ?? session.question_index) - 1, plannedTotal - 1))
+                        : Math.min(session.base_completed ?? session.question_index, plannedTotal - 1)
+                }
+                totalQuestions={plannedTotal}
+                answeredCount={session.base_completed ?? session.answers_given.length}
                 difficulty={session.difficulty}
                 trainingMode={session.training_mode}
                 turnPhase={turnPhase}
@@ -384,11 +500,8 @@ export const InterviewRoom: React.FC<InterviewRoomProps> = ({
                 onEndInterview={handleCompleteInterview}
             />
 
-            {/* Room Core Layout: Left Main Stage / Right Media Feed */}
             <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
-                {/* Main Interactive Stage */}
-                <div className="lg:col-span-8 space-y-4">
-                    {/* Active Question / Feedback / Report Artifact Canvas */}
+                <div className={turnPhase === "COMPLETED" ? "lg:col-span-12 space-y-4" : "lg:col-span-8 space-y-4"}>
                     <div className="w-full">
                         {currentArtifact && (
                             <ArtifactRenderer
@@ -396,15 +509,19 @@ export const InterviewRoom: React.FC<InterviewRoomProps> = ({
                                 onSubmitInterviewAnswer={handleSubmitAnswer}
                                 onRetryQuestion={handleRetryQuestion}
                                 onContinueInterview={handleContinueInterview}
-                                onStartNewSession={() => window.location.href = "/dashboard/interview-trainer/setup"}
+                                onStartNewSession={() => (window.location.href = "/dashboard/interview-trainer")}
                                 onDeleteSession={onDeleteSession}
                                 isSubmittingAnswer={isSubmitting}
+                                draftAnswer={draftAnswer}
+                                onDraftChange={(val) => {
+                                    setDraftAnswer(val);
+                                    if (turnError) setTurnError(null);
+                                }}
                             />
                         )}
                     </div>
 
-                    {/* Microphone Controls (Active when in answering phase) */}
-                    {turnPhase === "LISTENING" && (
+                    {turnPhase === "LISTENING" && !isReadOnlyLegacy && (
                         <div className="w-full">
                             <MicrophoneControl
                                 state={mic.state}
@@ -428,28 +545,28 @@ export const InterviewRoom: React.FC<InterviewRoomProps> = ({
                     )}
                 </div>
 
-                {/* Right Sidebar: AI Voice & Camera Media Controls */}
-                <div className="lg:col-span-4 space-y-4">
-                    {/* AI Trainer Voice Controller */}
-                    <VoiceOutputControl
-                        playbackState={audioPlayer.playbackState}
-                        isMuted={audioPlayer.isMuted}
-                        currentCaption={audioPlayer.currentCaption}
-                        isAutoplayBlocked={audioPlayer.isAutoplayBlocked}
-                        onToggleMute={audioPlayer.toggleMute}
-                        onInterrupt={audioPlayer.stopSpeaking}
-                        onRetryAutoplay={audioPlayer.retryAutoplay}
-                    />
+                {turnPhase !== "COMPLETED" && (
+                    <div className="lg:col-span-4 space-y-4">
+                        <VoiceOutputControl
+                            playbackState={audioPlayer.playbackState}
+                            isMuted={audioPlayer.isMuted}
+                            currentCaption={audioPlayer.currentCaption}
+                            isAutoplayBlocked={audioPlayer.isAutoplayBlocked}
+                            ttsUnavailable={audioPlayer.ttsUnavailable}
+                            onToggleMute={audioPlayer.toggleMute}
+                            onInterrupt={audioPlayer.stopSpeaking}
+                            onRetryAutoplay={audioPlayer.retryAutoplay}
+                        />
 
-                    {/* Candidate Camera View */}
-                    <CameraPreview
-                        cameraState={camera.cameraState}
-                        errorMessage={camera.errorMessage}
-                        onStartCamera={camera.startCamera}
-                        onStopCamera={camera.stopCamera}
-                        videoRefCallback={camera.setVideoElement}
-                    />
-                </div>
+                        <CameraPreview
+                            cameraState={camera.cameraState}
+                            errorMessage={camera.errorMessage}
+                            onStartCamera={camera.startCamera}
+                            onStopCamera={camera.stopCamera}
+                            videoRefCallback={camera.setVideoElement}
+                        />
+                    </div>
+                )}
             </div>
         </div>
     );

@@ -3,12 +3,21 @@
 import React, { useState } from "react";
 import { TrainerQuestionArtifactData } from "@/types/agent";
 import { HelpCircle, Send, CornerDownLeft, Sparkles, MessageSquare } from "lucide-react";
+import AptitudeAnswerInput, {
+    type AptitudeStructuredPayload,
+} from "@/components/interview-trainer/AptitudeAnswerInput";
 
 interface TrainerQuestionCardProps {
     data: TrainerQuestionArtifactData;
-    onSubmitAnswer?: (answer: string) => void;
+    onSubmitAnswer?: (
+        answer: string,
+        structured?: AptitudeStructuredPayload,
+        elapsedMs?: number
+    ) => void;
     onCancelInterview?: () => void;
     isSubmitting?: boolean;
+    draftAnswer?: string;
+    onDraftChange?: (val: string) => void;
 }
 
 export default function TrainerQuestionCard({
@@ -16,8 +25,10 @@ export default function TrainerQuestionCard({
     onSubmitAnswer,
     onCancelInterview,
     isSubmitting = false,
+    draftAnswer = "",
+    onDraftChange,
 }: TrainerQuestionCardProps) {
-    const [typedAnswer, setTypedAnswer] = useState("");
+    const [typedAnswer, setTypedAnswer] = useState(draftAnswer);
     const [isTypingMode, setIsTypingMode] = useState(false);
 
     if (!data) {
@@ -28,15 +39,23 @@ export default function TrainerQuestionCard({
         );
     }
 
-    const { target_role, question_index, active_question, is_follow_up, difficulty, training_mode } = data;
+    const {
+        target_role,
+        question_index,
+        active_question,
+        is_follow_up,
+        difficulty,
+        training_mode,
+        time_per_question_seconds,
+    } = data;
     const questionText = active_question?.question || `Tell me about your experience relevant to ${target_role}.`;
     const category = active_question?.category || "General";
+    const isAptitudeInput = active_question?.format === "mcq" || active_question?.format === "numeric";
 
     const handleSubmit = (e?: React.FormEvent) => {
         if (e) e.preventDefault();
         if (!typedAnswer.trim() || isSubmitting) return;
         onSubmitAnswer?.(typedAnswer.trim());
-        setTypedAnswer("");
     };
 
     return (
@@ -74,11 +93,30 @@ export default function TrainerQuestionCard({
 
             {/* Candidate Response Area */}
             <div className="space-y-3">
-                {isTypingMode ? (
+                {isAptitudeInput ? (
+                    <AptitudeAnswerInput
+                        key={active_question?.id || `q_${question_index + 1}`}
+                        questionId={active_question?.id || `q_${question_index + 1}`}
+                        format={active_question?.format === "numeric" ? "numeric" : "mcq"}
+                        options={active_question?.options}
+                        tolerance={active_question?.tolerance}
+                        verification={active_question?.verification}
+                        timePerQuestionSeconds={time_per_question_seconds || 180}
+                        isSubmitting={isSubmitting}
+                        onSubmit={(ans, structured, elapsedMs) => onSubmitAnswer?.(ans, structured, elapsedMs)}
+                    />
+                ) : isTypingMode ? (
                     <form onSubmit={handleSubmit} className="space-y-3">
+                        <label htmlFor="trainer-answer-textarea" className="sr-only">
+                            Your interview response
+                        </label>
                         <textarea
+                            id="trainer-answer-textarea"
                             value={typedAnswer}
-                            onChange={(e) => setTypedAnswer(e.target.value)}
+                            onChange={(e) => {
+                                setTypedAnswer(e.target.value);
+                                onDraftChange?.(e.target.value);
+                            }}
                             placeholder="Type your structured answer here (STAR format recommended)..."
                             disabled={isSubmitting}
                             rows={4}

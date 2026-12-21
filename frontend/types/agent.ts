@@ -84,10 +84,13 @@ export interface NormalizedJobListing {
   skills: string[];
   url?: string;
   provider?: string;
+  employmentType?: string;
+  postedAt?: string;
+  remote?: boolean;
 }
 
 export interface JobResultArtifactData {
-  status?: "configured" | "not_configured";
+  status?: "configured" | "not_configured" | "provider_error";
   listings?: NormalizedJobListing[];
   message?: string;
 }
@@ -132,6 +135,15 @@ export interface QuestionAskedRecord {
   question: string;
   category?: string;
   difficulty?: string;
+  format?: string;
+  kind?: "base" | "follow_up";
+  parent_id?: string | null;
+  options?: string[];
+  subtopic?: string;
+  tolerance?: number | null;
+  verification?: "deterministic" | "model_asserted" | null;
+  provenance?: PlannedQuestion["provenance"];
+  competency?: string | null;
 }
 
 export interface AnswerGivenRecord {
@@ -191,13 +203,98 @@ export interface RoleIntelligenceData {
   assumptions: string[];
 }
 
+export type InterviewMode =
+  | "technical"
+  | "hr_behavioral"
+  | "aptitude"
+  | "company_specific"
+  | "custom";
+
+export type SessionPhase =
+  | "planning"
+  | "ready"
+  | "awaiting_answer"
+  | "evaluating"
+  | "awaiting_followup"
+  | "reporting"
+  | "completed"
+  | "paused"
+  | "failed_recoverable"
+  | "abandoned";
+
+export interface CandidateContext {
+  skills: string[];
+  projects: Array<{ name: string; description: string; technologies: string[] }>;
+  experience: Array<{ position: string; company: string; description: string; current: boolean }>;
+  education: Array<{ degree: string; fieldOfStudy: string; institution: string }>;
+  source: "resume" | "none";
+  summary_text: string;
+  content_hash: string;
+  built_at?: string;
+}
+
+export interface PlannedQuestion {
+  id: string;
+  question: string;
+  category: string;
+  difficulty: "beginner" | "intermediate" | "advanced";
+  format?: string;
+  provenance: "generated_practice" | "curated_standard" | "deterministic_generator" | "legacy_client_template";
+  source_basis?: "role_intelligence" | "resume_project" | "focus_topic" | "job_description" | "legacy";
+  competency?: string | null;
+  verification?: "deterministic" | "model_asserted" | null;
+  options?: string[] | null;
+  subtopic?: string | null;
+  tolerance?: number | null;
+}
+
+export interface AptitudeResult {
+  question_id: string;
+  category: "quantitative" | "logical" | "verbal" | string;
+  subtopic: string;
+  format: "mcq" | "numeric";
+  correct: boolean;
+  selected: string;
+  correct_option: string;
+  explanation: string;
+  time_taken_ms: number;
+  within_time: boolean;
+  verification: "deterministic" | "model_asserted";
+}
+
+export interface EvaluationDimension {
+  name: string;
+  band: "strong" | "adequate" | "weak" | "not_assessed";
+  evidence: string;
+}
+
+export interface AnswerEvaluation {
+  question_id: string;
+  mode: InterviewMode;
+  dimensions: EvaluationDimension[];
+  strengths: string[];
+  improvements: string[];
+  suggested_direction: string;
+  follow_up_recommended: boolean;
+  follow_up_reason?: string | null;
+  star_applicable?: boolean | null;
+  band_legend?: Record<string, string>;
+  evaluator_version: string;
+  raw_feedback?: Record<string, any> | null;
+}
+
 export interface TrainerAnswerRecord {
   question_id: string;
   answer: string;
   feedback?: Record<string, any>;
+  evaluation?: AnswerEvaluation | Record<string, any> | null;
   speech_signals?: Record<string, any>;
   visual_signals?: Record<string, any>;
   retry_count?: number;
+  attempts?: Array<{ answer: string; submitted_at?: string; retry_count: number }>;
+  request_id?: string;
+  time_taken_ms?: number;
+  aptitude_result?: AptitudeResult | null;
   submitted_at?: string;
 }
 
@@ -205,15 +302,33 @@ export interface InterviewTrainerSession {
   session_id: string;
   target_role: string;
   interview_type: "hr" | "behavioral" | "technical" | "mixed" | "role_specific";
+  interview_mode?: InterviewMode;
   difficulty: "beginner" | "intermediate" | "advanced";
   training_mode: "coaching" | "realistic_mock";
+  planned_question_count?: number;
+  time_per_question_seconds?: number;
+  focus_topics?: string[];
+  company_name?: string | null;
+  job_description?: string | null;
+  candidate_context?: CandidateContext | null;
   role_intelligence?: RoleIntelligenceData | null;
+  question_plan?: PlannedQuestion[];
+  plan_notes?: string[];
+  active_question_id?: string | null;
   question_index: number;
+  base_completed?: number;
+  follow_ups_used?: number;
   questions_asked: QuestionAskedRecord[];
   answers_given: TrainerAnswerRecord[];
   voice_enabled: boolean;
   camera_enabled: boolean;
+  answer_mode?: "voice" | "typed";
   status: "setup" | "in_progress" | "paused" | "completed" | "abandoned";
+  phase?: SessionPhase;
+  last_request_id?: string | null;
+  last_answer_response?: Record<string, any> | null;
+  schema_version?: number;
+  legacy_label?: string;
   started_at?: string;
   completed_at?: string;
   final_report?: Record<string, any>;
@@ -258,12 +373,14 @@ export interface TrainerQuestionArtifactData {
   is_follow_up?: boolean;
   difficulty: string;
   training_mode: "coaching" | "realistic_mock";
+  time_per_question_seconds?: number;
 }
 
 // 11. Trainer Answer Feedback Payload
 export interface TrainerAnswerFeedbackArtifactData {
   session_id: string;
   feedback: Record<string, any>;
+  aptitude_result?: AptitudeResult | null;
   speech_signals?: Record<string, any> | null;
   visual_signals?: Record<string, any> | null;
   retry_offered?: boolean;
@@ -273,16 +390,95 @@ export interface TrainerAnswerFeedbackArtifactData {
   training_mode: "coaching" | "realistic_mock";
 }
 
+export interface AptitudeSummaryReportData {
+  correct_count: number;
+  total_answered: number;
+  accuracy_pct: number;
+  avg_time_ms: number;
+  within_time_count: number;
+  by_category?: Record<
+    string,
+    { correct: number; total: number; accuracy_pct: number; avg_time_ms: number }
+  >;
+  item_review?: Array<{
+    question_id: string;
+    question: string;
+    category: string;
+    subtopic: string;
+    format: "mcq" | "numeric" | string;
+    correct: boolean;
+    selected: string;
+    correct_option: string;
+    explanation: string;
+    time_taken_ms: number;
+    within_time: boolean;
+    verification?: "deterministic" | "model_asserted" | string;
+  }>;
+}
+
 // 12. Trainer Interview Report Payload
 export interface TrainerInterviewReportArtifactData {
   session_id: string;
   target_role: string;
+  interview_type?: string;
+  interview_mode?: InterviewMode;
   training_mode: "coaching" | "realistic_mock";
+  report_status?: "complete" | "partial" | "unavailable";
+  status_reason?: string | null;
   questions_asked: number;
-  readiness_by_category: Record<string, "Strong" | "Moderate" | "Needs Improvement">;
+  planned_question_count?: number;
+  follow_ups_used?: number;
+  missing_evaluations?: string[];
+  dimension_counts?: Array<{
+    name: string;
+    strong: number;
+    adequate: number;
+    weak: number;
+    not_assessed: number;
+  }>;
+  readiness_by_category: Record<string, string>;
   strengths: string[];
   improvement_areas: string[];
   priority_topics: string[];
+  next_practice_suggestions?: string[];
+  delivery?: {
+    answers_measured: number;
+    total_answers: number;
+    avg_words_per_minute?: number | null;
+    total_fillers: number;
+    total_long_pauses: number;
+  } | null;
+  visual?: {
+    camera_enabled: boolean;
+    answers_measured: number;
+    avg_face_detected_ratio?: number | null;
+    total_out_of_frame_events: number;
+    framing_note?: string | null;
+  } | null;
+  aptitude_summary?: AptitudeSummaryReportData | null;
+  provenance_notice?: string | null;
+  requirement_coverage?: Array<{
+    question_id: string;
+    requirement: string;
+    band: string;
+    evidence: string;
+  }>;
+  focus_topic_performance?: Record<string, { bands: string[]; count: number }> | null;
+  question_review?: Array<{
+    question_id: string;
+    question: string;
+    category: string;
+    kind: "base" | "follow_up";
+    parent_id?: string | null;
+    retry_count: number;
+    attempts_count: number;
+    answer_excerpt: string;
+    evaluation_present: boolean;
+    dimensions: Array<{ name: string; band: string; evidence: string }>;
+    aptitude_result?: AptitudeResult | null;
+  }>;
+  band_legend?: Record<string, string>;
+  narrative?: string | null;
   communication_summary?: {
     avg_words_per_minute?: number;
     total_fillers?: number;

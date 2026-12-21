@@ -1,18 +1,26 @@
 import { NextResponse } from "next/server";
 import { verifyAuthOrInternalJwt } from "@/lib/verifyInternalJwt";
+import { callUnifiedLlm, hasAnyLlmProviderConfigured } from "@/lib/llmClient";
+import { checkEndpointRateLimit, rateLimitExceededResponse } from "@/lib/apiRateLimit";
 import { HALLUCINATION_GUARDRAIL, OUTPUT_FORMAT_PLAIN } from "@/lib/promptTemplates";
 
-const OPENROUTER_API_KEY = process.env.OPENROUTER_API_KEY;
-
 export async function POST(req: Request) {
+    let uid = "";
     try {
-        await verifyAuthOrInternalJwt(req);
-    } catch (authError: any) {
-        return NextResponse.json({ error: authError?.message || "Unauthorized" }, { status: 401 });
+        const decoded = await verifyAuthOrInternalJwt(req);
+        uid = decoded.uid;
+    } catch (authError: unknown) {
+        const msg = authError instanceof Error ? authError.message : "Unauthorized";
+        return NextResponse.json({ error: msg }, { status: 401 });
     }
 
-    if (!OPENROUTER_API_KEY) {
-        return NextResponse.json({ error: "OpenRouter API key is not configured." }, { status: 500 });
+    const rate = checkEndpointRateLimit(uid, "cover_letter", 20);
+    if (!rate.allowed) {
+        return rateLimitExceededResponse(rate.retryAfterSeconds);
+    }
+
+    if (!hasAnyLlmProviderConfigured()) {
+        return NextResponse.json({ error: "No AI provider key is configured." }, { status: 500 });
     }
 
     try {
@@ -87,45 +95,20 @@ Output ONLY the edited cover letter text. Keep the same exact paragraph structur
             return NextResponse.json({ error: "Invalid action specified." }, { status: 400 });
         }
 
-        const modelsToTry = ["google/gemini-2.5-flash", "meta-llama/llama-3.3-70b-instruct"];
-        let lastError = "";
-        let content = "";
-
-        for (const model of modelsToTry) {
-            try {
-                const response = await fetch("https://openrouter.ai/api/v1/chat/completions", {
-                    method: "POST",
-                    headers: {
-                        "Authorization": `Bearer ${OPENROUTER_API_KEY.trim()}`,
-                        "Content-Type": "application/json"
-                    },
-                    body: JSON.stringify({
-                        model: model,
-                        messages: [{ role: "user", content: prompt }]
-                    })
-                });
-
-                if (response.ok) {
-                    const data = await response.json();
-                    content = data.choices?.[0]?.message?.content?.trim() || "";
-                    if (content) break;
-                } else {
-                    lastError = await response.text();
-                    console.warn(`OpenRouter model ${model} returned status ${response.status}: ${lastError}`);
-                }
-            } catch (fetchErr: any) {
-                lastError = fetchErr.message;
-            }
-        }
+        const content = await callUnifiedLlm({
+            temperature: 0.4,
+            maxTokens: 1500,
+            messages: [{ role: "user", content: prompt }],
+        });
 
         if (!content) {
-            console.error("OpenRouter API Failed all models. Last error:", lastError);
+            console.error("Cover Letter AI failed across all configured providers.");
             return NextResponse.json({ error: "Failed to communicate with AI provider." }, { status: 502 });
         }
 
         return NextResponse.json({ content, coverLetter: content });
 
-    } catch (error: any) {
+    } catch (error: unknown) {
         console.error("Cover Letter AI Error:", error);
         return NextResponse.json({ error: "An unexpected error occurred processing your request." }, { status: 500 });
     }

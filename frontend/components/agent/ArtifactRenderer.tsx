@@ -16,17 +16,24 @@ import InterviewSetupSummary from "./artifacts/InterviewSetupSummary";
 import TrainerQuestionCard from "./artifacts/TrainerQuestionCard";
 import TrainerAnswerFeedback from "./artifacts/TrainerAnswerFeedback";
 import TrainerInterviewReport from "./artifacts/TrainerInterviewReport";
+import type { AptitudeStructuredPayload } from "@/components/interview-trainer/AptitudeAnswerInput";
 
 interface ArtifactRendererProps {
     artifact: Artifact | any;
     onImproveResume?: () => void;
-    onSubmitInterviewAnswer?: (answer: string) => void;
+    onSubmitInterviewAnswer?: (
+        answer: string,
+        structured?: AptitudeStructuredPayload,
+        elapsedMs?: number
+    ) => void;
     onCancelInterview?: () => void;
     onRetryQuestion?: () => void;
     onContinueInterview?: () => void;
     onStartNewSession?: () => void;
     onDeleteSession?: () => void;
     isSubmittingAnswer?: boolean;
+    draftAnswer?: string;
+    onDraftChange?: (val: string) => void;
 }
 
 export function ArtifactRenderer({
@@ -39,6 +46,8 @@ export function ArtifactRenderer({
     onStartNewSession,
     onDeleteSession,
     isSubmittingAnswer = false,
+    draftAnswer = "",
+    onDraftChange,
 }: ArtifactRendererProps) {
     // 1. Runtime validation for untrusted NDJSON payload data
     if (!artifact || typeof artifact !== "object" || typeof artifact.type !== "string") {
@@ -109,10 +118,13 @@ export function ArtifactRenderer({
             case "trainer_question_card":
                 return (
                     <TrainerQuestionCard
+                        key={typedArtifact.data?.active_question?.id || "trainer_q"}
                         data={typedArtifact.data}
                         onSubmitAnswer={onSubmitInterviewAnswer}
                         onCancelInterview={onCancelInterview}
                         isSubmitting={isSubmittingAnswer}
+                        draftAnswer={draftAnswer}
+                        onDraftChange={onDraftChange}
                     />
                 );
 

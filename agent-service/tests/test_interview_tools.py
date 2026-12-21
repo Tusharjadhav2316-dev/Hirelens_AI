@@ -21,7 +21,7 @@ def test_interview_guardrail_phrasing_present():
 def test_prepare_interview_questions_structure_and_bounds():
     output_str = prepare_interview_questions._run(
         role="Senior Backend Developer",
-        count=15, # Exceeds max count cap of 10
+        count=20, # Exceeds max count cap of 15
         resume_text="Python Developer with 4 years experience in FastAPI.",
         job_description="Backend role requiring Python, FastAPI, and Kubernetes."
     )
@@ -29,8 +29,8 @@ def test_prepare_interview_questions_structure_and_bounds():
 
     # Output structure must have questions list
     assert "questions" in data
-    # Safe count upper bound cap of 10 enforced
-    assert len(data["questions"]) <= 10
+    # Safe count upper bound cap of 15 enforced (aligned with MAX_QUESTIONS_PER_SESSION)
+    assert len(data["questions"]) == 15
 
 def test_evaluate_interview_answer_no_verdict_fields():
     output_str = evaluate_interview_answer._run(

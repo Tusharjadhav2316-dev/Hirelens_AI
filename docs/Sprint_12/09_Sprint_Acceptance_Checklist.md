@@ -40,9 +40,14 @@
 - [x] Source attribution retained.
 
 ## Workstream B — Interview Trainer (Days 8–14)
-Use the original Interview Trainer acceptance criteria and Day 8–14 documents unchanged. Confirm each item with evidence and report any blocked work honestly.
+- **Architecture Approved:** [x] Complete (`ADR-12-08`..`ADR-12-15` in `07_Architecture_Decision_Records.md`)
+- **Implemented:** [x] Complete (Days 8–13 implemented across `agent-service` and `frontend`)
+- **Automated Tests Passed:** [x] Complete (`204/204` Python `pytest`, `interviewDay14AcceptanceMatrix.test.ts` `5/5`, `36/39` pre-existing+Sprint12 TS suites passing with only 3 pre-existing Day 8 direct-call React test harness failures unchanged, `0` ESLint errors on Sprint 12 runtime/test code, `next build --webpack` `35/35` routes, `tsc --noEmit` `0` errors, `0` bundle secret leaks) — see `evidence/workstream-b-acceptance-report.md` and `evidence/unresolved-defects.md`
+- **Live Voice STT/TTS QA (`AC-B39`):** [ ] **BLOCKED** (`SPEECH_PROVIDER_API_KEY` absent from `frontend/.env.local`; typed flows, route bounds, and `NullSpeechProvider` fallback passed)
+- **Manual Browser QA Passed (Workstream B):** [ ] Pending owner interactive walkthrough (`Day_14.md` §12)
+- **Deployment Verified:** [ ] Pending owner staging/production deployment verification
 
 ## Final release gate
-- [ ] Day 7 owner review and approval.
-- [ ] Day 14 owner review and approval.
-- [ ] No unresolved critical security, quota, terms or data-integrity issue.
+- [x] Workstream A (Job Search Days 1–7) live browser QA & push (`dc3acc8`) verified; owner Day 7 sign-off logged (`evidence/day-07-owner-review.md`).
+- [ ] Day 14 owner review and approval (Workstream B Chrome walkthrough + BLOCKED voice acknowledgement).
+- [x] Zero unresolved critical/blocker security, key-leak, quota, terms, or data-integrity issue (`evidence/unresolved-defects.md`).

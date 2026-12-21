@@ -6,6 +6,14 @@ class QuestionAskedRecord(BaseModel):
     question: str
     category: Optional[str] = None
     difficulty: Optional[str] = None
+    format: Optional[str] = None
+    kind: Optional[Literal["base", "follow_up"]] = None
+    parent_id: Optional[str] = None
+    options: Optional[List[str]] = None
+    subtopic: Optional[str] = None
+    verification: Optional[str] = None
+    provenance: Optional[str] = None
+    competency: Optional[str] = None
 
 class AnswerGivenRecord(BaseModel):
     question_id: str

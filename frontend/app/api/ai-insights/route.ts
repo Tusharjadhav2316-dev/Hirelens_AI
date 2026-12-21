@@ -1,18 +1,25 @@
 import { NextResponse } from "next/server";
 import { verifyAuth } from "@/lib/verifyAuth";
+import { callUnifiedLlm, hasAnyLlmProviderConfigured } from "@/lib/llmClient";
+import { checkEndpointRateLimit, rateLimitExceededResponse } from "@/lib/apiRateLimit";
 import { AI_INSIGHTS_SYSTEM_PROMPT, AI_INSIGHTS_MODEL_PARAMS } from "@/lib/promptTemplates";
 
-const OPENROUTER_API_KEY = process.env.OPENROUTER_API_KEY;
-
 export async function POST(req: Request) {
+    let uid = "";
     try {
-        const decodedUser = await verifyAuth(req);
-    } catch (authError) {
+        const decoded = await verifyAuth(req);
+        uid = decoded.uid;
+    } catch {
         return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }
 
-    if (!OPENROUTER_API_KEY) {
-        return NextResponse.json({ error: "OpenRouter API key is not configured." }, { status: 500 });
+    const rate = checkEndpointRateLimit(uid, "ai_insights", 20);
+    if (!rate.allowed) {
+        return rateLimitExceededResponse(rate.retryAfterSeconds);
+    }
+
+    if (!hasAnyLlmProviderConfigured()) {
+        return NextResponse.json({ error: "No AI provider key is configured." }, { status: 500 });
     }
 
     try {
@@ -39,55 +46,18 @@ export async function POST(req: Request) {
         Provide 3-5 concise, highly actionable bullet points on how to improve this resume's ATS score, tone, and ${isMatchMode ? "keyword optimization for this specific job" : "overall formatting quality"}. Focus on the weakest areas identified in the breakdown. Do not use generic advice, be highly specific to the text provided. Only return the bullet points. No markdown formatting other than bullet points (* or -).
         `;
 
-        const MODELS = [
-            "google/gemini-2.0-flash-lite-001",
-            "google/gemini-2.0-flash-001",
-            "meta-llama/llama-3.3-70b-instruct"
-        ];
-
-        let insights = "";
-        let lastError = "";
-
-        for (const model of MODELS) {
-            try {
-                const controller = new AbortController();
-                const timeoutId = setTimeout(() => controller.abort(), 15000);
-
-                const response = await fetch("https://openrouter.ai/api/v1/chat/completions", {
-                    method: "POST",
-                    headers: {
-                        "Authorization": `Bearer ${OPENROUTER_API_KEY}`,
-                        "Content-Type": "application/json"
-                    },
-                    body: JSON.stringify({
-                        model,
-                        ...AI_INSIGHTS_MODEL_PARAMS,
-                        messages: [
-                            { role: "system", content: AI_INSIGHTS_SYSTEM_PROMPT },
-                            { role: "user", content: prompt }
-                        ]
-                    }),
-                    signal: controller.signal
-                });
-
-                clearTimeout(timeoutId);
-
-                if (response.ok) {
-                    const data = await response.json();
-                    insights = data.choices?.[0]?.message?.content?.trim() || "";
-                    if (insights) break;
-                } else {
-                    lastError = await response.text();
-                    console.warn(`AI Insights model ${model} failed with status ${response.status}: ${lastError}`);
-                }
-            } catch (modelErr: any) {
-                lastError = modelErr.message || String(modelErr);
-                console.warn(`AI Insights model ${model} attempt threw error:`, lastError);
-            }
-        }
+        const insights = await callUnifiedLlm({
+            temperature: AI_INSIGHTS_MODEL_PARAMS.temperature,
+            maxTokens: AI_INSIGHTS_MODEL_PARAMS.max_tokens,
+            timeoutMs: 20000,
+            messages: [
+                { role: "system", content: AI_INSIGHTS_SYSTEM_PROMPT },
+                { role: "user", content: prompt }
+            ]
+        });
 
         if (!insights) {
-            console.error("AI Insights All Models Failed. Last Error:", lastError);
+            console.error("AI Insights failed across all configured providers.");
             return NextResponse.json({ error: "Unable to generate AI Insights at this moment. Please try again shortly." }, { status: 502 });
         }
 

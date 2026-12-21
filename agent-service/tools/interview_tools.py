@@ -1,7 +1,10 @@
 import os
 import json
+import hashlib
+import threading
+import time
 import httpx
-from typing import Optional, List, Dict, Any, Literal
+from typing import Optional, List, Dict, Any, Literal, Tuple
 from crewai.tools import tool
 
 INTERVIEW_GUARDRAIL = (
@@ -21,6 +24,17 @@ INTERVIEW_GUARDRAIL = (
 from tools.openrouter_client import call_openrouter_api
 from schemas.interview_report import InterviewReportArtifactData
 from schemas.role_intelligence import RoleIntelligence, CategoryWeight
+
+_ROLE_INTEL_CACHE_LOCK = threading.Lock()
+_ROLE_INTEL_CACHE: Dict[str, Tuple[float, str]] = {}
+_ROLE_INTEL_TTL_SECONDS = 6 * 3600
+_ROLE_INTEL_MAX_ENTRIES = 256
+
+
+def _role_cache_key(clean_role: str, jd: Optional[str], resume_text: Optional[str]) -> str:
+    jd_hash = hashlib.sha256((jd or "").strip()[:3000].encode("utf-8")).hexdigest()[:16]
+    res_hash = hashlib.sha256((resume_text or "").strip()[:3000].encode("utf-8")).hexdigest()[:16]
+    return f"{clean_role.lower()}|{jd_hash}|{res_hash}"
 
 def _clean_json_str(raw: str) -> str:
     text = (raw or "").strip()
@@ -47,7 +61,7 @@ def prepare_interview_questions(
     Supports interview_type (hr, behavioral, technical, mixed) and difficulty (beginner, intermediate, advanced).
     """
     clean_role = (role or "Software Engineer").strip()
-    safe_count = max(1, min(10, count))
+    safe_count = max(1, min(15, count))
 
     truncated_resume = (resume_text or "").strip()[:3000]
     truncated_jd = (job_description or "").strip()[:3000]
@@ -123,10 +137,16 @@ Instructions:
 def evaluate_interview_answer(
     question: str = "",
     answer: str = "",
-    resume_text: Optional[str] = None
+    resume_text: Optional[str] = None,
+    mode: Optional[str] = None,
+    rubric: Optional[List[str]] = None,
+    job_description: Optional[str] = None,
+    candidate_context: Optional[Dict[str, Any]] = None,
 ) -> str:
     """
     Evaluate candidate answer to an interview question and provide structured coaching feedback.
+    Supports optional mode, rubric, job_description, and candidate_context parameters cleanly
+    while preserving backward compatibility with Sprint 8/9 positional calls.
     Never issues pass/fail or hiring verdicts.
     """
     clean_q = (question or "").strip()
@@ -135,16 +155,29 @@ def evaluate_interview_answer(
     if not clean_q or not clean_a:
         return json.dumps({"error": "Both question and candidate answer are required for evaluation."})
 
-    truncated_resume = (resume_text or "").strip()[:3000]
+    truncated_resume = (
+        (candidate_context.get("summary_text") if isinstance(candidate_context, dict) else None)
+        or resume_text
+        or ""
+    ).strip()[:3000]
+    truncated_jd = (job_description or "").strip()[:3000]
+    rubric_note = f" Evaluate specifically against rubric dimensions: {', '.join(rubric)}." if rubric else ""
+    mode_note = f" Interview mode: {mode}." if mode else ""
 
-    system_prompt = f"{INTERVIEW_GUARDRAIL}\nEvaluate the answer strictly on clarity, structure, and specificity. Do NOT include pass/fail verdicts or hire probabilities."
+    system_prompt = (
+        f"{INTERVIEW_GUARDRAIL}\n"
+        f"Evaluate the answer strictly on clarity, structure, and specificity.{mode_note}{rubric_note} "
+        "Do NOT include pass/fail verdicts or hire probabilities."
+    )
+
+    jd_section = f"\nJob Description Context:\n{truncated_jd}\n" if truncated_jd else ""
 
     user_prompt = f"""
 Question Asked: {clean_q}
 Candidate Answer: {clean_a}
 
 Candidate Resume Context:
-{truncated_resume if truncated_resume else 'No resume context provided.'}
+{truncated_resume if truncated_resume else 'No resume context provided.'}{jd_section}
 
 Instructions:
 Evaluate the response and return JSON in this exact structure:
@@ -254,30 +287,58 @@ Generate a sharp, focused follow-up question. Return ONLY valid JSON:
         "rationale": "Probes for concrete impact and measurable outcomes."
     })
 
-def _fallback_report(target_role: str, interview_type: str, questions_count: int) -> str:
+def _fallback_report(
+    target_role: str,
+    interview_type: str,
+    questions_count: int,
+    questions_asked: Optional[List[Dict[str, Any]]] = None,
+    answers_given: Optional[List[Dict[str, Any]]] = None,
+) -> str:
+    """Honest structured fallback conforming strictly to InterviewReportArtifactData without hardcoded prose."""
+    from crew.interview_report import build_report
+    rep = build_report(
+        {
+            "session_id": "tool-fallback",
+            "target_role": target_role,
+            "interview_type": interview_type,
+            "planned_question_count": max(1, questions_count),
+            "questions_asked": questions_asked or [],
+            "answers_given": answers_given or [],
+        }
+    )
     category_label = "HR" if interview_type.lower() == "hr" else interview_type.capitalize()
-    report_dict = {
-        "interview_type": interview_type,
-        "target_role": target_role,
-        "questions_asked": max(1, questions_count),
-        "readiness_by_category": {
-            category_label: "Moderate"
-        },
-        "strengths": [
-            "Demonstrated foundational understanding of required concepts.",
-            "Communicated answers clearly and addressed the core prompts directly."
-        ],
-        "improvement_areas": [
-            "Incorporate more quantifiable metrics and impact figures into your responses.",
-            "Provide deeper technical trade-off rationale where applicable."
-        ],
-        "priority_topics": [
-            f"Key architectural and practical design principles for {target_role}.",
-            "STAR method response structuring for behavioral and situational questions."
-        ],
-        "note": "These are coaching recommendations, not guaranteed measurements."
-    }
-    return json.dumps(report_dict)
+    strengths = list(rep.strengths)
+    improvements = list(rep.improvement_areas)
+    for a in answers_given or []:
+        fb = a.get("feedback") if isinstance(a, dict) else None
+        if isinstance(fb, dict):
+            for s in fb.get("strengths") or []:
+                if isinstance(s, str) and s.strip() and s.strip() not in strengths:
+                    strengths.append(s.strip())
+            for imp in fb.get("improvements") or []:
+                if isinstance(imp, str) and imp.strip() and imp.strip() not in improvements:
+                    improvements.append(imp.strip())
+
+    normalized_readiness: Dict[str, str] = {}
+    for k, v in (rep.readiness_by_category or {}).items():
+        if v in {"Strong", "Moderate", "Needs Improvement"}:
+            normalized_readiness[k] = v
+    if not normalized_readiness:
+        normalized_readiness[category_label] = (
+            "Strong" if (len(strengths) > len(improvements) and strengths) else "Moderate"
+        )
+
+    validated = InterviewReportArtifactData(
+        interview_type=interview_type,
+        target_role=target_role,
+        questions_asked=max(1, questions_count),
+        readiness_by_category=normalized_readiness,  # type: ignore[arg-type]
+        strengths=strengths,
+        improvement_areas=improvements,
+        priority_topics=rep.next_practice_suggestions or list(rep.priority_topics),
+        note=rep.note or "Qualitative coaching observations built strictly from recorded session data.",
+    )
+    return validated.model_dump_json()
 
 @tool("generate_interview_report")
 def generate_interview_report(
@@ -351,7 +412,7 @@ Generate a structured coaching summary report. Return ONLY valid JSON matching t
         except Exception:
             pass
 
-    return _fallback_report(clean_role, clean_type, q_count)
+    return _fallback_report(clean_role, clean_type, q_count, questions_asked, answers_given)
  
 
 def _fallback_role_intelligence(
@@ -449,6 +510,15 @@ def analyze_role(
     if not clean_role:
         raise ValueError("target_role cannot be empty. Please specify a target role.")
 
+    cache_enabled = not os.environ.get("PYTEST_CURRENT_TEST")
+    cache_key = _role_cache_key(clean_role, job_description, resume_text) if cache_enabled else ""
+    if cache_enabled:
+        now = time.monotonic()
+        with _ROLE_INTEL_CACHE_LOCK:
+            cached = _ROLE_INTEL_CACHE.get(cache_key)
+            if cached and cached[0] > now:
+                return cached[1]
+
     has_jd = bool(job_description and len(job_description.strip()) > 20)
     has_resume = bool(resume_text and len(resume_text.strip()) > 20)
     
@@ -517,7 +587,15 @@ Perform dynamic role decomposition for '{clean_role}'. Return ONLY valid JSON ma
                 parsed["assumptions"] = []
 
             validated = RoleIntelligence.model_validate(parsed)
-            return validated.model_dump_json()
+            serialized = validated.model_dump_json()
+            if cache_enabled:
+                with _ROLE_INTEL_CACHE_LOCK:
+                    if len(_ROLE_INTEL_CACHE) >= _ROLE_INTEL_MAX_ENTRIES:
+                        oldest = next(iter(_ROLE_INTEL_CACHE), None)
+                        if oldest:
+                            _ROLE_INTEL_CACHE.pop(oldest, None)
+                    _ROLE_INTEL_CACHE[cache_key] = (time.monotonic() + _ROLE_INTEL_TTL_SECONDS, serialized)
+            return serialized
         except Exception:
             pass
 

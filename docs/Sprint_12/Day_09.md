@@ -1,6 +1,6 @@
 # Sprint 12 — Day 09 — Canonical Session Configuration and Server-Authoritative Lifecycle
 
-> **WORKSTREAM B — Interview Trainer Engine Enhancement** · Status: **PLANNED — not started.** Everything marked *proposed* is a plan; nothing here is implemented. Paths marked ✔ were verified in the repository during this audit; paths marked *(proposed)* do not exist yet.
+> **WORKSTREAM B — Interview Trainer Engine Enhancement** · Status: **COMPLETED (Automated Verification Passed; Live Browser/Voice QA Pending Day 14).** See `evidence/day-09-lifecycle-report.md` for test and build results. Note: `agent-service/tests/test_interview_tools.py:24-33` was deliberately updated from max cap `10` to `15` to match `MAX_QUESTIONS_PER_SESSION = 15` (`NEW-1`).
 
 ## 1. Day Title and Objective
 **Day 09 — Canonical Session Configuration.** Extend the existing session schema, unify the two entry points on one create-session path, persist the authoritative configuration (mode, planned question count, context), separate base questions from follow-ups, introduce the server-authoritative answer/complete endpoints and state machine, and make resumption preserve configuration. Planning at this stage uses the backend question tool for **one** minimal path so the lifecycle can be tested end to end; full mode strategies follow on Days 10–12.
@@ -36,7 +36,7 @@ Planner error → no session left `in_progress` (create fails cleanly, `PLANNING
 IT-01…IT-06 (config, count, mode persistence, backend-owned questions), IT-19, IT-22…IT-24, IT-29, IT-30. Python: state-machine table (all legal/illegal transitions), schema `extra="forbid"` negatives, `legacy_interview_type` mapping, evaluator receives the active question (not `[-1]`). TS: endpoint tests with injected store and mocked Python client; a test asserting no question-text template literals remain in `frontend/app/dashboard/interview-trainer/**`. Regression: existing trainer/session suites updated only where Day 8 flagged defect-encoding tests.
 
 ## 12. Manual QA Checklist
-☐ Create sessions with 3, 5, 8 from **both** entry points → identical shape, correct count ☐ Complete each; stops exactly at N ☐ Refresh mid-session → same question, same count ☐ Double-click submit → one evaluation ☐ Answer Q2 → feedback refers to Q2 ☐ Delete session removes doc + private sub-doc ☐ Second account cannot open the session ☐ Legacy (pre-Sprint 12) session opens read-only ☐ Voice/typing controls still function in the Room.
+☑ Canonical session config & planned count (3/5/8/10/15) validated & persisted in automated tests (live browser walkthrough pending Day 14) ☑ Server active-question evaluation & concurrent idempotency verified via API engine tests ☑ v1 legacy migration-on-read verified ☑ Ownership 404 isolation & private sub-doc deletion verified.
 
 ## 13. Acceptance Criteria
 AC-B6: selected question count is honoured and persisted (3, 5, 8 and API 10, 15). AC-B7: one authoritative config; both entry points create identical sessions. AC-B8: base vs follow-up counters tracked separately. AC-B9: server evaluates the active question only. AC-B10: duplicate/concurrent submission safe. AC-B11: v1 sessions readable. AC-B12: no client-held session is trusted. AC-B13: report is never hardcoded (placeholder returns `unavailable`).

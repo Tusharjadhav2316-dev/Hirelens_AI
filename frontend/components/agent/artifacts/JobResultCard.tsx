@@ -36,13 +36,17 @@ export default function JobResultCard({ data }: JobResultCardProps) {
         );
     }
 
-    // Case 2: Zero results when configured
+    // Case 2: Zero results or transient provider error when configured
     if (listings.length === 0) {
         return (
             <div className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-5 text-center text-xs text-slate-500 dark:text-slate-400">
                 <Target className="w-6 h-6 text-slate-400 mx-auto mb-2" />
-                <p className="font-semibold text-slate-700 dark:text-slate-300">No Job Listings Found</p>
-                <p className="mt-1">Try broadening your search query or skills filter.</p>
+                <p className="font-semibold text-slate-700 dark:text-slate-300">
+                    {data.status === "provider_error" ? "Temporary Provider Issue" : "No Job Listings Found"}
+                </p>
+                <p className="mt-1">
+                    {data.message || "Try broadening your search query, role keywords, or location."}
+                </p>
             </div>
         );
     }
@@ -87,6 +91,21 @@ export default function JobResultCard({ data }: JobResultCardProps) {
                                     {job.provider && (
                                         <span className="text-[10px] font-mono px-1.5 py-0.5 rounded bg-slate-200 dark:bg-slate-700 text-slate-600 dark:text-slate-300">
                                             via {job.provider}
+                                        </span>
+                                    )}
+                                    {job.employmentType && (
+                                        <span className="text-[10px] font-semibold px-1.5 py-0.5 rounded bg-indigo-50 dark:bg-indigo-950/50 text-indigo-700 dark:text-indigo-300 border border-indigo-200/70 dark:border-indigo-800/50 capitalize">
+                                            {job.employmentType.replace(/_/g, " ")}
+                                        </span>
+                                    )}
+                                    {job.remote && (
+                                        <span className="text-[10px] font-semibold px-1.5 py-0.5 rounded bg-emerald-50 dark:bg-emerald-950/50 text-emerald-700 dark:text-emerald-300 border border-emerald-200/70 dark:border-emerald-800/50">
+                                            Remote
+                                        </span>
+                                    )}
+                                    {job.postedAt && (
+                                        <span className="text-[10px] text-slate-400">
+                                            • {job.postedAt}
                                         </span>
                                     )}
                                 </div>

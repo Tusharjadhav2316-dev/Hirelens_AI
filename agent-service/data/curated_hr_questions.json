@@ -1,0 +1,122 @@
+[
+  {
+    "id": "hr_curated_1",
+    "question": "Tell me about a time you navigated conflicting priorities across stakeholders while working toward a shared goal.",
+    "category": "Collaboration",
+    "difficulty": "beginner",
+    "question_kind": "experience",
+    "format": "experience"
+  },
+  {
+    "id": "hr_curated_2",
+    "question": "Describe a situation where you received constructive or critical feedback. How did you respond and apply it?",
+    "category": "Growth & Adaptability",
+    "difficulty": "beginner",
+    "question_kind": "experience",
+    "format": "experience"
+  },
+  {
+    "id": "hr_curated_3",
+    "question": "What motivates you in your day-to-day work, and what qualities in a team environment help you perform at your best?",
+    "category": "Motivation & Values",
+    "difficulty": "beginner",
+    "question_kind": "motivation",
+    "format": "situational"
+  },
+  {
+    "id": "hr_curated_4",
+    "question": "Tell me about a time a project or initiative did not go as planned. What actions did you take and what did you learn?",
+    "category": "Ownership & Resilience",
+    "difficulty": "intermediate",
+    "question_kind": "experience",
+    "format": "experience"
+  },
+  {
+    "id": "hr_curated_5",
+    "question": "Describe a moment when you had to communicate a complex decision clearly to someone with a completely different background.",
+    "category": "Communication",
+    "difficulty": "intermediate",
+    "question_kind": "experience",
+    "format": "experience"
+  },
+  {
+    "id": "hr_curated_6",
+    "question": "Imagine two colleagues disagree strongly on an approach right before an important deadline. How would you help move the group forward?",
+    "category": "Conflict Resolution",
+    "difficulty": "intermediate",
+    "question_kind": "situational",
+    "format": "situational"
+  },
+  {
+    "id": "hr_curated_7",
+    "question": "Give an example of when you stepped outside your usual responsibilities to unblock an urgent team need.",
+    "category": "Initiative",
+    "difficulty": "intermediate",
+    "question_kind": "experience",
+    "format": "experience"
+  },
+  {
+    "id": "hr_curated_8",
+    "question": "Why are you interested in this specific role right now, and how does it fit your longer-term growth goals?",
+    "category": "Career Alignment",
+    "difficulty": "beginner",
+    "question_kind": "motivation",
+    "format": "situational"
+  },
+  {
+    "id": "hr_curated_9",
+    "question": "Tell me about a high-stakes decision you had to make with incomplete information. How did you weigh risks and outcomes?",
+    "category": "Judgment & Decision Making",
+    "difficulty": "advanced",
+    "question_kind": "experience",
+    "format": "experience"
+  },
+  {
+    "id": "hr_curated_10",
+    "question": "Describe a time you mentored, coached, or raised the effectiveness of peers around you.",
+    "category": "Leadership & Impact",
+    "difficulty": "advanced",
+    "question_kind": "experience",
+    "format": "experience"
+  },
+  {
+    "id": "hr_curated_11",
+    "question": "How do you maintain consistency, trust, and clear accountability when working across multiple ongoing commitments?",
+    "category": "Work Ethic & Reliability",
+    "difficulty": "intermediate",
+    "question_kind": "situational",
+    "format": "situational"
+  },
+  {
+    "id": "hr_curated_12",
+    "question": "Tell me about an achievement you are especially proud of, focusing on the specific steps you drove.",
+    "category": "Achievement & Impact",
+    "difficulty": "beginner",
+    "question_kind": "experience",
+    "format": "experience"
+  },
+  {
+    "id": "hr_curated_13",
+    "question": "Describe a time you had to push back constructively against a timeline or decision using evidence or practical constraints.",
+    "category": "Influence & Integrity",
+    "difficulty": "advanced",
+    "question_kind": "experience",
+    "format": "experience"
+  },
+  {
+    "id": "hr_curated_14",
+    "question": "How would you approach onboarding into a fast-moving environment where processes are still evolving?",
+    "category": "Adaptability",
+    "difficulty": "intermediate",
+    "question_kind": "situational",
+    "format": "situational"
+  },
+  {
+    "id": "hr_curated_15",
+    "question": "Tell me about a time you identified a recurring team bottleneck and helped build a lasting improvement.",
+    "category": "Continuous Improvement",
+    "difficulty": "advanced",
+    "question_kind": "experience",
+    "format": "experience"
+  }
+]

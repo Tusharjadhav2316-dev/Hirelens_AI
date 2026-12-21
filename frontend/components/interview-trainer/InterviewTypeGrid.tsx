@@ -56,6 +56,13 @@ export default function InterviewTypeGrid({
   selectedType,
   onSelectType,
 }: InterviewTypeGridProps) {
+  const aptitudeDisabled =
+    typeof process !== "undefined" &&
+    process.env.NEXT_PUBLIC_INTERVIEW_MODE_APTITUDE_ENABLED === "false";
+  const companyDisabled =
+    typeof process !== "undefined" &&
+    process.env.NEXT_PUBLIC_INTERVIEW_MODE_COMPANY_ENABLED === "false";
+
   return (
     <div className="space-y-3 mb-6">
       <div className="flex items-center justify-between">
@@ -71,15 +78,23 @@ export default function InterviewTypeGrid({
         {interviewTypes.map((type) => {
           const isSelected = selectedType === type.id;
           const Icon = type.icon;
+          const isComingSoon =
+            (type.id === "aptitude" && aptitudeDisabled) ||
+            (type.id === "company_specific" && companyDisabled);
 
           return (
             <div
               key={type.id}
-              onClick={() => onSelectType(type.id)}
-              className={`group relative p-4 rounded-2xl border transition-all duration-200 cursor-pointer flex flex-col justify-between ${
-                isSelected
-                  ? "bg-indigo-50/90 dark:bg-indigo-950/60 border-indigo-400 dark:border-indigo-600 shadow-sm ring-1 ring-indigo-500/40"
-                  : "bg-white dark:bg-slate-900 border-slate-200/80 dark:border-slate-800 hover:border-slate-300 dark:hover:border-slate-700 shadow-2xs"
+              onClick={() => {
+                if (!isComingSoon) onSelectType(type.id);
+              }}
+              aria-disabled={isComingSoon}
+              className={`group relative p-4 rounded-2xl border transition-all duration-200 flex flex-col justify-between ${
+                isComingSoon
+                  ? "bg-slate-100/70 dark:bg-slate-900/40 border-slate-200/60 dark:border-slate-800/60 opacity-60 cursor-not-allowed"
+                  : isSelected
+                  ? "bg-indigo-50/90 dark:bg-indigo-950/60 border-indigo-400 dark:border-indigo-600 shadow-sm ring-1 ring-indigo-500/40 cursor-pointer"
+                  : "bg-white dark:bg-slate-900 border-slate-200/80 dark:border-slate-800 hover:border-slate-300 dark:hover:border-slate-700 shadow-2xs cursor-pointer"
               }`}
             >
               <div className="space-y-2.5">
@@ -89,8 +104,14 @@ export default function InterviewTypeGrid({
                   >
                     <Icon className="w-4 h-4" />
                   </div>
-                  {isSelected && (
-                    <CheckCircle2 className="w-4 h-4 text-indigo-600 dark:text-indigo-400 shrink-0" />
+                  {isComingSoon ? (
+                    <span className="text-[10px] font-semibold uppercase tracking-wider px-2 py-0.5 rounded bg-slate-200 dark:bg-slate-800 text-slate-600 dark:text-slate-400">
+                      Coming soon
+                    </span>
+                  ) : (
+                    isSelected && (
+                      <CheckCircle2 className="w-4 h-4 text-indigo-600 dark:text-indigo-400 shrink-0" />
+                    )
                   )}
                 </div>
 

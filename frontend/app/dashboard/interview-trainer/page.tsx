@@ -15,12 +15,13 @@ import InterviewSettingsCard, {
 import StartInterviewBar from "@/components/interview-trainer/StartInterviewBar";
 import RecentSessionsList from "@/components/interview-trainer/RecentSessionsList";
 import YourProgressCard from "@/components/interview-trainer/YourProgressCard";
+import CompanyNameField from "@/components/interview-trainer/CompanyNameField";
 import {
   listTrainerSessions,
   deleteTrainerSession,
-  createTrainerSession,
+  createInterviewSession,
 } from "@/lib/interviewTrainerSessionService";
-import { InterviewTrainerSession } from "@/types/agent";
+import { InterviewTrainerSession, InterviewMode } from "@/types/agent";
 import { toast } from "sonner";
 
 export default function InterviewTrainerPage() {
@@ -36,9 +37,11 @@ export default function InterviewTrainerPage() {
   // Form State
   const [selectedMode, setSelectedMode] = useState<PracticeMode>("mock");
   const [selectedType, setSelectedType] = useState<InterviewTypeOption>("technical");
-  const [targetRole, setTargetRole] = useState(
-    resume.title || (resume.experience?.[0]?.position) || "Senior Frontend Engineer"
-  );
+  const resolvedDefaultRole =
+    [resume.title, resume.experience?.[0]?.position]
+      .find((v) => v && v.trim() && v.trim().toLowerCase() !== "untitled resume")
+      ?.trim() || "";
+  const [targetRole, setTargetRole] = useState(resolvedDefaultRole);
   const [difficulty, setDifficulty] = useState<DifficultyLevel>("intermediate");
   const [questionCount, setQuestionCount] = useState<QuestionCountOption>(5);
   const [timePerQuestion, setTimePerQuestion] = useState<TimePerQuestionOption>(3);
@@ -48,6 +51,7 @@ export default function InterviewTrainerPage() {
     "Web Performance",
     "Behavioral & STAR",
   ]);
+  const [companyName, setCompanyName] = useState("");
   const [isStarting, setIsStarting] = useState(false);
 
   const historyRef = useRef<HTMLDivElement>(null);
@@ -97,7 +101,7 @@ export default function InterviewTrainerPage() {
       await deleteTrainerSession(sessionId);
       setSessions((prev) => prev.filter((s) => s.session_id !== sessionId));
       toast.success("Session deleted");
-    } catch (err) {
+    } catch {
       toast.error("Failed to delete session. Please try again.");
     } finally {
       setDeletingId(null);
@@ -109,89 +113,51 @@ export default function InterviewTrainerPage() {
     historyRef.current?.scrollIntoView({ behavior: "smooth" });
   };
 
-  // Start Real Interview Session
+  // Start Server-Authoritative Interview Session (canonical createInterviewSession)
   const handleStartInterview = async () => {
     if (!targetRole.trim()) {
       toast.error("Please enter a target role before starting.");
       return;
     }
 
+    if (selectedType === "company_specific" && !companyName.trim()) {
+      toast.error("Please enter a target company name for Company Specific mode.");
+      return;
+    }
+    if (selectedType === "custom" && focusTopics.length === 0) {
+      toast.error("Please add at least one focus topic for Custom / Role-Specific mode.");
+      return;
+    }
+
     setIsStarting(true);
     try {
-      const timestamp = Date.now();
-      const mappedInterviewType =
-        selectedType === "technical"
-          ? "technical"
-          : selectedType === "behavioral"
-          ? "behavioral"
-          : selectedType === "company_specific"
-          ? "role_specific"
-          : "mixed";
+      const modeMap: Record<InterviewTypeOption, InterviewMode> = {
+        technical: "technical",
+        behavioral: "hr_behavioral",
+        aptitude: "aptitude",
+        company_specific: "company_specific",
+        custom: "custom",
+      };
 
-      // Generate initial questions based on configuration and focus topics
-      const initialQuestions = [
-        {
-          id: `q_${timestamp}_1`,
-          question: `Tell me about your technical background and what motivates you to excel as a ${targetRole}.`,
-          category: "Domain Expertise",
-          difficulty: difficulty,
-        },
-        {
-          id: `q_${timestamp}_2`,
-          question: `How do you architect applications when optimizing for ${focusTopics[0] || "core performance"} and reliability?`,
-          category: "System Design",
-          difficulty: difficulty,
-        },
-        {
-          id: `q_${timestamp}_3`,
-          question: `Describe a scenario where you faced conflicting requirements or a technical trade-off. How did you resolve it?`,
-          category: "Problem Solving",
-          difficulty: difficulty,
-        },
-        {
-          id: `q_${timestamp}_4`,
-          question: `What strategies do you use when collaborating with cross-functional product teams under aggressive deadlines?`,
-          category: "Behavioral & Leadership",
-          difficulty: difficulty,
-        },
-        {
-          id: `q_${timestamp}_5`,
-          question: `How do you ensure high code quality, automated test coverage, and continuous delivery in production?`,
-          category: "Operational Execution",
-          difficulty: difficulty,
-        },
-      ].slice(0, questionCount);
-
-      const createdSession = await createTrainerSession({
+      const { session: createdSession } = await createInterviewSession({
         target_role: targetRole.trim(),
-        interview_type: mappedInterviewType,
-        difficulty: difficulty,
+        interview_mode: modeMap[selectedType],
+        difficulty,
         training_mode: selectedMode === "mock" ? "realistic_mock" : "coaching",
-        role_intelligence: {
-          target_role: targetRole.trim(),
-          role_summary: `AI interview evaluation for ${targetRole} focusing on ${selectedType} competencies.`,
-          likely_competencies: focusTopics,
-          interview_categories: [
-            { category: "Domain Knowledge", weight: 0.35 },
-            { category: "System Architecture", weight: 0.25 },
-            { category: "Behavioral STAR", weight: 0.25 },
-            { category: "Delivery Pacing", weight: 0.15 },
-          ],
-          technical_balance: selectedType === "technical" ? "mostly_technical" : "balanced",
-          suggested_topics: focusTopics,
-          evidence_basis: "role_inference",
-          assumptions: [],
-        },
-        questions_asked: initialQuestions,
+        planned_question_count: questionCount,
+        time_per_question_seconds: timePerQuestion * 60,
+        focus_topics: focusTopics,
+        company_name: selectedType === "company_specific" ? companyName.trim() : null,
+        resume,
         voice_enabled: true,
         camera_enabled: false,
       });
 
       toast.success("Interview session initialized!");
       router.push(`/dashboard/interview-trainer/room?sessionId=${encodeURIComponent(createdSession.session_id)}`);
-    } catch (err: any) {
+    } catch (err: unknown) {
       console.error("Start interview error:", err);
-      toast.error(err.message || "Failed to start interview session.");
+      toast.error(err instanceof Error ? err.message : "Failed to start interview session.");
       setIsStarting(false);
     }
   };
@@ -215,6 +181,10 @@ export default function InterviewTrainerPage() {
         selectedType={selectedType}
         onSelectType={setSelectedType}
       />
+
+      {selectedType === "company_specific" && (
+        <CompanyNameField companyName={companyName} onCompanyNameChange={setCompanyName} />
+      )}
 
       {/* 4. Settings & Focus Areas */}
       <InterviewSettingsCard

@@ -125,3 +125,18 @@ def test_manager_single_intent_delegation():
         resume_text="Java developer."
     )
     assert result["status"] == "single_intent_delegation"
+
+
+def test_classify_manager_intent_all_features_and_typo_resilience():
+    from crew.manager import classify_manager_intent
+
+    # Exact user query containing typo 'latset' (substring 'ats') must route to job_search, NOT ats_score
+    assert classify_manager_intent("find jobs and internship for according to this resume latset one") == "job_search"
+    assert classify_manager_intent("find remote backend developer openings") == "job_search"
+    assert classify_manager_intent("check my ats score") == "ats_score"
+    assert classify_manager_intent("what are my missing skills and skill gap for this JD", has_jd=True) == "skill_gap"
+    assert classify_manager_intent("improve my resume experience bullets") == "optimize_resume"
+    assert classify_manager_intent("write a cover letter for Backend Engineer at Stripe") == "cover_letter"
+    assert classify_manager_intent("start a mock interview for Frontend Developer") == "interview_prep"
+    assert classify_manager_intent("build my structured resume from this pdf") == "build_resume"
+    assert classify_manager_intent("what are my strongest projects?") == "career_qa"

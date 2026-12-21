@@ -13,18 +13,27 @@ export default function ATSScorePanel({ result }: ATSScorePanelProps) {
 
     const rawScores = result.sectionScores || {};
     const safeSectionScores = {
-        summary: rawScores.summary ?? (result as any).breakdown?.find((b: any) => b.label?.toLowerCase().includes("summary"))?.score ?? overallScore,
-        experience: rawScores.experience ?? (result as any).breakdown?.find((b: any) => b.label?.toLowerCase().includes("experience"))?.score ?? overallScore,
-        skills: rawScores.skills ?? (result as any).breakdown?.find((b: any) => b.label?.toLowerCase().includes("skills") || b.label?.toLowerCase().includes("keyword"))?.score ?? overallScore,
-        projects: rawScores.projects ?? (result as any).breakdown?.find((b: any) => b.label?.toLowerCase().includes("project") || b.label?.toLowerCase().includes("quantification"))?.score ?? overallScore,
-        education: rawScores.education ?? (result as any).breakdown?.find((b: any) => b.label?.toLowerCase().includes("education"))?.score ?? overallScore,
+        summary: rawScores.summary ?? (result as any).breakdown?.find((b: any) => b.label?.toLowerCase().includes("summary"))?.score ?? 0,
+        experience: rawScores.experience ?? (result as any).breakdown?.find((b: any) => b.label?.toLowerCase().includes("experience"))?.score ?? 0,
+        skills: rawScores.skills ?? (result as any).breakdown?.find((b: any) => b.label?.toLowerCase().includes("skills") || b.label?.toLowerCase().includes("keyword"))?.score ?? 0,
+        projects: rawScores.projects ?? (result as any).breakdown?.find((b: any) => b.label?.toLowerCase().includes("project"))?.score ?? 0,
+        education: rawScores.education ?? (result as any).breakdown?.find((b: any) => b.label?.toLowerCase().includes("education"))?.score ?? 0,
     };
 
     const warnings: string[] = result.warnings || (result as any).flags?.missingKeywords?.map((k: string) => `Missing keyword: ${k}`) || [];
     const suggestions: string[] = result.suggestions || (result as any).flags?.weakVerbs?.map((v: string) => `Consider replacing weak verb: ${v}`) || [];
-    const keywordDensityScore = result.keywordDensityScore ?? overallScore;
-    const impactScore = result.impactScore ?? overallScore;
-    const completenessScore = result.completenessScore ?? overallScore;
+    const keywordDensityScore =
+        result.keywordDensityScore ??
+        (result as any).breakdown?.find((b: any) => b.label?.toLowerCase().includes("skills") || b.label?.toLowerCase().includes("keyword"))?.score ??
+        0;
+    const impactScore =
+        result.impactScore ??
+        (result as any).breakdown?.find((b: any) => b.label?.toLowerCase().includes("impact"))?.score ??
+        0;
+    const completenessScore =
+        result.completenessScore ??
+        (result as any).breakdown?.find((b: any) => b.label?.toLowerCase().includes("formatting"))?.score ??
+        0;
 
     const getColorClass = (score: number) => {
         if (score < 50) return "text-red-500";

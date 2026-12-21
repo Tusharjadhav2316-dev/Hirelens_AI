@@ -18,6 +18,20 @@ export default function RecentSessionsList({
   onDeleteSession,
   onStartNew,
 }: RecentSessionsListProps) {
+  const getModeLabel = (session: InterviewTrainerSession) => {
+    const labels: Record<string, string> = {
+      technical: "Technical",
+      hr_behavioral: "HR & Behavioral",
+      aptitude: "Aptitude & Logic",
+      company_specific: "Company Specific",
+      custom: "Custom / Role-Specific",
+    };
+    if (session.interview_mode && labels[session.interview_mode]) {
+      return labels[session.interview_mode];
+    }
+    return (session.interview_type || "mixed").replace(/_/g, " ");
+  };
+
   const getScoreBadge = (session: InterviewTrainerSession) => {
     // If the session has a final report with overall_score
     const reportScore = session.final_report?.overall_score || session.final_report?.score;
@@ -113,7 +127,7 @@ export default function RecentSessionsList({
                   {getScoreBadge(session)}
                 </div>
                 <div className="flex flex-wrap items-center gap-2 text-[11px] text-slate-500 dark:text-slate-400">
-                  <span className="capitalize">{session.interview_type}</span>
+                  <span>{getModeLabel(session)}</span>
                   <span>•</span>
                   <span className="capitalize">{session.difficulty}</span>
                   <span>•</span>

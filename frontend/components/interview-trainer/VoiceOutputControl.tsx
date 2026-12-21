@@ -9,6 +9,7 @@ interface VoiceOutputControlProps {
     isMuted: boolean;
     currentCaption: string;
     isAutoplayBlocked: boolean;
+    ttsUnavailable?: boolean;
     onToggleMute: () => void;
     onInterrupt: () => void;
     onRetryAutoplay?: () => void;
@@ -19,6 +20,7 @@ export const VoiceOutputControl: React.FC<VoiceOutputControlProps> = ({
     isMuted,
     currentCaption,
     isAutoplayBlocked,
+    ttsUnavailable = false,
     onToggleMute,
     onInterrupt,
     onRetryAutoplay,
@@ -58,6 +60,11 @@ export const VoiceOutputControl: React.FC<VoiceOutputControlProps> = ({
                             {isMuted && (
                                 <span className="px-1.5 py-0.5 text-[10px] font-medium bg-slate-500/10 border border-slate-500/20 text-slate-400 rounded">
                                     Muted
+                                </span>
+                            )}
+                            {ttsUnavailable && !isMuted && (
+                                <span className="px-1.5 py-0.5 text-[10px] font-medium bg-slate-500/15 border border-slate-700 text-slate-300 rounded">
+                                    Text-Only Fallback
                                 </span>
                             )}
                         </div>
@@ -122,6 +129,13 @@ export const VoiceOutputControl: React.FC<VoiceOutputControlProps> = ({
                             Enable Audio
                         </button>
                     )}
+                </div>
+            )}
+
+            {/* Text-only TTS fallback notice */}
+            {ttsUnavailable && (
+                <div className="mb-2 px-2.5 py-1.5 rounded-lg bg-slate-950/70 border border-slate-800 text-[11px] text-slate-400">
+                    Speech synthesis is unavailable on this server — showing live question captions below.
                 </div>
             )}
 

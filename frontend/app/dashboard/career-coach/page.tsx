@@ -12,17 +12,23 @@ import {
 } from "@/components/career-coach/CareerCoachConfig";
 import {
   CoachMessage,
-  RoadmapStep,
   CareerRoadmap,
 } from "@/components/career-coach/CareerCoachTypes";
+import { useAuth } from "@/contexts/AuthContext";
+import { useResume } from "@/contexts/ResumeContext";
+import { buildResumeContextBlock } from "@/lib/careerCoachService";
 import { toast } from "sonner";
 
 export default function CareerCoachPage() {
+  const { user } = useAuth();
+  const { resume } = useResume();
+
   const [selectedTopicId, setSelectedTopicId] = useState<string>("career-planning");
   const [messages, setMessages] = useState<CoachMessage[]>([]);
   const [inputValue, setInputValue] = useState("");
   const [isStreaming, setIsStreaming] = useState(false);
   const [attachedFileName, setAttachedFileName] = useState<string | null>(null);
+  const [attachedFileText, setAttachedFileText] = useState<string | null>(null);
   const [isRoadmapModalOpen, setIsRoadmapModalOpen] = useState(false);
 
   const fileInputRef = useRef<HTMLInputElement | null>(null);
@@ -50,54 +56,125 @@ export default function CareerCoachPage() {
     toast.info(`Coaching focus set to ${topic.name}`);
   };
 
-  // Handle Send Message / Query
-  const handleSend = (textToSend?: string) => {
+  // Handle Send Message / Query -> streams real AI response from /api/career-coach
+  const handleSend = async (textToSend?: string) => {
     const text = (textToSend || inputValue).trim();
     if (!text || isStreaming) return;
 
+    const timestamp = new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
     const userMsg: CoachMessage = {
       id: `user-${Date.now()}`,
       role: "user",
       content: text,
-      timestamp: new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }),
+      timestamp,
     };
 
-    setMessages((prev) => [...prev, userMsg]);
+    const assistantId = `coach-${Date.now() + 1}`;
+    const assistantPlaceholder: CoachMessage = {
+      id: assistantId,
+      role: "assistant",
+      content: "Thinking...",
+      timestamp,
+      topicId: selectedTopicId,
+    };
+
+    const nextHistory = [...messages, userMsg];
+    setMessages([...nextHistory, assistantPlaceholder]);
     setInputValue("");
     setIsStreaming(true);
 
-    // Provide structured strategist guidance for Sprint 11 interaction foundation
-    setTimeout(() => {
-      let coachReply = "";
-      const lower = text.toLowerCase();
+    const updateAssistantMessage = (content: string) => {
+      setMessages((prev) =>
+        prev.map((m) => (m.id === assistantId ? { ...m, content } : m))
+      );
+    };
 
-      if (lower.includes("roadmap") || lower.includes("plan") || lower.includes("goal")) {
-        coachReply = `Under the **${activeTopic.name}** framework, I have structured your initial roadmap around: **${activeTopic.roadmapTitle}**.\n\nYour immediate starting focus is **Step 01 (${activeTopic.roadmapSteps[0].title})**. Review the deliverables listed above to establish clear alignment before progressing to subsequent milestones.`;
-      } else if (lower.includes("skill") || lower.includes("gap")) {
-        coachReply = `For **${activeTopic.name}**, begin by auditing your current baseline competencies against verified industry expectations. You can check ATS keyword alignment in the Resume Analyzer when ready.`;
-      } else if (lower.includes("salary") || lower.includes("negotiat") || lower.includes("comp")) {
-        coachReply = `In **${activeTopic.name}**, start by evaluating your current responsibilities and verified market benchmarks before drafting negotiation talking points.`;
-      } else if (lower.includes("linkedin") || lower.includes("profile") || lower.includes("brand")) {
-        coachReply = `For **${activeTopic.name}**, your starting milestone is defining your unique value proposition before rewriting headlines or publishing case studies.`;
-      } else {
-        coachReply = `Strategic guidance for **${activeTopic.name}** on "${text}":\n\n1. Begin with **Step 01 (${activeTopic.roadmapSteps[0].title})** to build a solid baseline.\n2. Work through each milestone sequentially using the interactive checklist above.\n3. Validate your progress against target role benchmarks.`;
+    try {
+      const token = (await user?.getIdToken()) || "";
+      if (!token) {
+        throw new Error("Please sign in to use Career Coach.");
       }
 
-      const assistantMsg: CoachMessage = {
-        id: `coach-${Date.now()}`,
-        role: "assistant",
-        content: coachReply,
-        timestamp: new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }),
-        topicId: selectedTopicId,
-      };
+      let resumeContext = buildResumeContextBlock(resume);
+      if (attachedFileText && attachedFileName) {
+        const attachmentBlock = `\n\n=== ATTACHED DOCUMENT (${attachedFileName}) ===\n${attachedFileText.slice(0, 2500)}`;
+        resumeContext = resumeContext ? `${resumeContext}${attachmentBlock}` : attachmentBlock.trim();
+      }
 
-      setMessages((prev) => [...prev, assistantMsg]);
+      const apiMessages = nextHistory.map((m, idx) => {
+        const isLatestUser = idx === nextHistory.length - 1 && m.role === "user";
+        return {
+          role: m.role,
+          content: isLatestUser
+            ? `[Coaching Topic: ${activeTopic.name}]\n${m.content}`
+            : m.content,
+        };
+      });
+
+      const res = await fetch("/api/career-coach", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${token}`,
+        },
+        body: JSON.stringify({
+          messages: apiMessages,
+          resumeContext: resumeContext || undefined,
+        }),
+      });
+
+      if (!res.ok) {
+        let errMessage = `Career Coach request failed (HTTP ${res.status}).`;
+        try {
+          const errJson = (await res.json()) as { error?: string };
+          if (errJson?.error) errMessage = errJson.error;
+        } catch {
+          // Ignore non-JSON error body
+        }
+        throw new Error(errMessage);
+      }
+
+      const reader = res.body?.getReader();
+      if (!reader) {
+        const fallbackText = (await res.text()).trim();
+        if (!fallbackText) {
+          throw new Error("Career Coach returned an empty response.");
+        }
+        updateAssistantMessage(fallbackText);
+        return;
+      }
+
+      const decoder = new TextDecoder();
+      let accumulated = "";
+      while (true) {
+        const { done, value } = await reader.read();
+        if (done) break;
+        const chunk = decoder.decode(value, { stream: true });
+        if (chunk) {
+          accumulated += chunk;
+          updateAssistantMessage(accumulated);
+        }
+      }
+      const tail = decoder.decode();
+      if (tail) {
+        accumulated += tail;
+        updateAssistantMessage(accumulated);
+      }
+
+      if (!accumulated.trim()) {
+        throw new Error("Career Coach returned an empty response.");
+      }
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : "Failed to reach Career Coach.";
+      toast.error(msg);
+      updateAssistantMessage(`Unable to generate coaching response: ${msg}`);
+    } finally {
       setIsStreaming(false);
-    }, 500);
+    }
   };
 
   // Handle Attachment selection
-  const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+  const handleFileChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
     if (file.size > 5 * 1024 * 1024) {
@@ -105,6 +182,15 @@ export default function CareerCoachPage() {
       return;
     }
     setAttachedFileName(file.name);
+    if (/\.(txt|md|json|csv)$/i.test(file.name)) {
+      try {
+        setAttachedFileText(await file.text());
+      } catch {
+        setAttachedFileText(null);
+      }
+    } else {
+      setAttachedFileText(null);
+    }
     toast.success(`Attached ${file.name} to coaching context`);
     e.target.value = "";
   };

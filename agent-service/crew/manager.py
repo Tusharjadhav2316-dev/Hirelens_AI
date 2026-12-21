@@ -2,6 +2,7 @@ import os
 import sys
 import asyncio
 import json
+import re
 from typing import Optional, Dict, Any, List
 
 # Ensure agent-service root directory is on Python path
@@ -22,6 +23,7 @@ from tools import (
     search_jobs,
     analyze_skill_gap,
 )
+from tools.job_search_tools import build_resume_aware_job_query
 from tools.openrouter_client import call_openrouter_api
 from crew.agents.resume_agent import resume_agent
 from crew.agents.ats_agent import ats_agent
@@ -84,6 +86,129 @@ def is_empty_resume_json(text: str) -> bool:
             return True
     return False
 
+def classify_manager_intent(
+    message: str,
+    has_jd: bool = False,
+    has_active_interview_session: bool = False,
+    trainer_session: Optional[InterviewTrainerSession] = None,
+) -> str:
+    """
+    Accurate word-boundary multi-feature intent classifier with LLM tie-breaker.
+    Prevents substring misfires (e.g. typos like 'latset' matching 'ats') and
+    supports all HireLens agent features reliably.
+    """
+    if trainer_session is not None:
+        return "interview_trainer"
+    if has_active_interview_session:
+        return "interview_prep"
+
+    if detect_compound_intent(message, has_jd=has_jd) == "application_workflow":
+        return "application_workflow"
+
+    clean = (message or "").lower().strip()
+    if not clean:
+        return "career_qa"
+
+    # Explicit structured-resume creation from scratch / reference document
+    if re.search(r"\b(build|create|format|structure|convert)\b", clean) and re.search(r"\b(resume|cv)\b", clean):
+        if not re.search(r"\b(jobs?|internships?|ats|score|skill|gap|cover\s*letter|interview)\b", clean):
+            return "build_resume"
+
+    scores: Dict[str, int] = {
+        "job_search": 0,
+        "ats_score": 0,
+        "skill_gap": 0,
+        "optimize_resume": 0,
+        "cover_letter": 0,
+        "interview_prep": 0,
+        "build_resume": 0,
+    }
+
+    # 1. Job & Internship Search
+    if re.search(r"\b(jobs?|internships?|interns?|openings?|vacanc(?:y|ies)|hiring|opportunities)\b", clean):
+        scores["job_search"] += 4
+    if re.search(r"\b(find|search|latest|recent|remote|apply)\b", clean) and re.search(r"\b(jobs?|internships?|interns?|roles?|positions?|openings?|work)\b", clean):
+        scores["job_search"] += 3
+
+    # 2. ATS Score & Resume Audit (word boundaries ONLY — never substring 'ats' inside words!)
+    if re.search(r"\b(ats|ats\s*score|ats\s*check|score|audit|rate|parseability)\b", clean):
+        scores["ats_score"] += 4
+    if re.search(r"\b(analyze|check|evaluate|scan)\b", clean) and re.search(r"\b(ats|resume|cv|score)\b", clean):
+        if not re.search(r"\b(jobs?|internships?|interns?|openings?|skill\s*gaps?|missing)\b", clean):
+            scores["ats_score"] += 3
+
+    # 3. Skill Gap / JD Match
+    if re.search(r"\b(skill\s*gaps?|missing\s+skills?|jd\s*match|job\s*match|compare|compatibility)\b", clean):
+        scores["skill_gap"] += 4
+    if re.search(r"\b(gap|missing)\b", clean) and re.search(r"\b(skills?|keywords?|requirements?|jd)\b", clean):
+        scores["skill_gap"] += 3
+
+    # 4. Resume Section Optimization
+    if re.search(r"\b(improve|optimize|rewrite|reword|polish|strengthen|enhance|fix)\b", clean) and re.search(r"\b(resume|summary|experience|bullets?|projects?|cv|achievements?)\b", clean):
+        scores["optimize_resume"] += 4
+
+    # 5. Cover Letter Generation
+    if re.search(r"\b(cover\s*letters?|motivation\s+letter|application\s+letter)\b", clean):
+        scores["cover_letter"] += 5
+    elif re.search(r"\bletter\b", clean) and re.search(r"\b(write|draft|generate|job|company|role)\b", clean):
+        scores["cover_letter"] += 3
+
+    # 6. Interview Prep
+    if re.search(r"\b(interviews?|mock\s+interview|interview\s+questions|interview\s+prep|practice\s+questions)\b", clean):
+        scores["interview_prep"] += 5
+
+    # 7. Build / Format Resume
+    if re.search(r"\b(build|create|generate|format|parse|structure)\b", clean) and re.search(r"\b(resume|cv)\b", clean):
+        scores["build_resume"] += 4
+
+    ranked = sorted(scores.items(), key=lambda x: x[1], reverse=True)
+    top_intent, top_score = ranked[0]
+    second_score = ranked[1][1] if len(ranked) > 1 else 0
+
+    if top_score >= 3 and top_score > second_score:
+        return top_intent
+
+    # Optional fast LLM tie-breaker for ambiguous or typo-heavy queries outside unit tests
+    if not os.environ.get("PYTEST_CURRENT_TEST"):
+        try:
+            allowed = {
+                "job_search", "ats_score", "skill_gap", "optimize_resume",
+                "cover_letter", "interview_prep", "build_resume", "career_qa",
+            }
+            sys_p = (
+                "Classify the user's career-assistant request into ONE label: "
+                "job_search, ats_score, skill_gap, optimize_resume, cover_letter, interview_prep, build_resume, career_qa. "
+                "Return ONLY the exact label."
+            )
+            res = call_openrouter_api(sys_p, f"User message: {message[:500]}", max_tokens=20)
+            if res:
+                label = res.strip().lower().splitlines()[0].strip().strip("`\"'.")
+                if label in allowed:
+                    return label
+        except Exception:
+            pass
+
+    if top_score > 0:
+        return top_intent
+    return "career_qa"
+
+
+def _extract_cover_letter_targets(message: str, effective_jd: str) -> tuple[str, str]:
+    title = "Software Engineer"
+    company = "Target Company"
+    comp_m = re.search(r"\bat\s+([A-Z][A-Za-z0-9&.\- ]{1,40})", message or "")
+    if comp_m:
+        company = comp_m.group(1).strip().rstrip(".,;")
+    role_m = re.search(r"\bfor\s+(?:a\s+|an\s+|the\s+)?([A-Za-z0-9/+.\- ]{2,45}?)\s+(?:role|position|at\b|job\b)", message or "", re.IGNORECASE)
+    if role_m:
+        title = role_m.group(1).strip()
+    elif effective_jd and "role" in effective_jd.lower():
+        first_line = effective_jd.strip().splitlines()[0][:60].strip()
+        if first_line:
+            title = first_line
+    return title, company
+
+
 async def process_manager_request_async(
     message: str,
     resume_text: str,
@@ -123,9 +248,15 @@ async def process_manager_request_async(
     has_jd = bool(effective_jd and effective_jd.strip())
     clean = (message or "").lower().strip()
     has_active_interview_session = interview_session is not None and interview_session.status == "in_progress"
+    intent = classify_manager_intent(
+        message=message,
+        has_jd=has_jd,
+        has_active_interview_session=has_active_interview_session,
+        trainer_session=trainer_session,
+    )
 
     # Special check: Resume building from scratch / reference document request
-    if ("build" in clean or "create" in clean) and ("resume" in clean):
+    if intent == "build_resume":
         if bus:
             await bus.push({"type": "agent_started", "agent": "manager"})
             await bus.push({"type": "agent_started", "agent": "resume_agent"})
@@ -178,8 +309,6 @@ async def process_manager_request_async(
 
             return {"status": "single_intent_delegation", "message": msg_text, "artifacts": []}
 
-    intent = detect_compound_intent(message, has_jd=has_jd)
-
     if intent == "application_workflow":
         return await run_application_workflow_async(
             message=message,
@@ -191,7 +320,7 @@ async def process_manager_request_async(
         )
 
     # Route 1: ATS Score Analysis
-    if "ats" in clean or "score" in clean:
+    if intent == "ats_score":
         target_agent = "ats_agent"
         tool_name = "get_ats_analysis"
 
@@ -258,7 +387,7 @@ async def process_manager_request_async(
             return {"status": "failed", "error": err_msg}
 
     # Route 2: Targeted Resume Optimization
-    elif "improve" in clean or "optimize" in clean or "reword" in clean or "rewrite" in clean or "summary" in clean or "experience" in clean:
+    elif intent == "optimize_resume":
         target_agent = "optimizer_agent"
         tool_name = "optimize_resume_section"
 
@@ -325,7 +454,7 @@ async def process_manager_request_async(
             return {"status": "failed", "error": err_msg}
 
     # Route 3: Cover Letter Generation
-    elif "cover letter" in clean or "letter" in clean:
+    elif intent == "cover_letter":
         target_agent = "manager"
         tool_name = "generate_cover_letter"
 
@@ -334,9 +463,10 @@ async def process_manager_request_async(
             await bus.push({"type": "tool_started", "agent": "manager", "tool": tool_name})
 
         try:
+            target_job_title, target_company = _extract_cover_letter_targets(message, effective_jd)
             cl_res = generate_cover_letter._run(
-                job_title="Software Engineer",
-                company="Target Company",
+                job_title=target_job_title,
+                company=target_company,
                 job_description=effective_jd,
                 resume_text=effective_resume,
                 tone="Professional and Confident",
@@ -361,8 +491,8 @@ async def process_manager_request_async(
                     "status": "completed",
                     "data": {
                         "content": cl_content,
-                        "jobTitle": "Software Engineer",
-                        "companyName": "Target Company"
+                        "jobTitle": target_job_title,
+                        "companyName": target_company
                     }
                 }
                 msg_text = "I've generated a tailored cover letter based on your resume and target role. You can review and edit it in the Artifact Canvas."
@@ -386,7 +516,7 @@ async def process_manager_request_async(
             return {"status": "failed", "error": err_msg}
 
     # Route 4t: AI Interview Trainer (Sprint 10 Multimodal & Adaptive Training Engine)
-    elif trainer_session is not None:
+    elif intent == "interview_trainer" and trainer_session is not None:
         target_agent = "interview_coach_agent"
 
         if bus:
@@ -496,7 +626,7 @@ async def process_manager_request_async(
             return {"status": "failed", "error": err_msg}
 
     # Route 4: Mock Interview Session & Coaching (Sub-Router 4a/4b/4c)
-    elif "interview" in clean or "mock" in clean or "questions" in clean or "prep" in clean or has_active_interview_session:
+    elif intent == "interview_prep":
         target_agent = "interview_coach_agent"
 
         if bus:
@@ -677,8 +807,8 @@ async def process_manager_request_async(
                 await bus.push_end()
             return {"status": "failed", "error": err_msg}
 
-    # Route 5: Job Search (NullJobProvider state)
-    elif "job" in clean or "search" in clean or "find" in clean or "listing" in clean:
+    # Route 5: Job & Internship Search (Live Multi-Provider Integration via Next.js)
+    elif intent == "job_search":
         target_agent = "job_search_agent"
         tool_name = "search_jobs"
 
@@ -688,21 +818,64 @@ async def process_manager_request_async(
             await bus.push({"type": "tool_started", "agent": target_agent, "tool": tool_name})
 
         try:
-            job_res = search_jobs._run(query=clean)
+            q_params = build_resume_aware_job_query(message, effective_resume)
+            job_res = search_jobs._run(
+                query=q_params["keywords"],
+                location=q_params.get("location"),
+                remote_only=bool(q_params.get("remote_only")),
+                employment_type=q_params.get("employment_type"),
+                posted_within_days=q_params.get("posted_within_days"),
+                resume_text=effective_resume or None,
+                internal_jwt=internal_jwt,
+            )
             job_data = json.loads(job_res) if isinstance(job_res, str) else job_res
             if bus:
                 await bus.push({"type": "tool_completed", "agent": target_agent, "tool": tool_name})
 
+            raw_status = job_data.get("status", "not_configured") if isinstance(job_data, dict) else "not_configured"
+            raw_listings = job_data.get("listings", []) if isinstance(job_data, dict) else []
+
+            formatted_listings = []
+            for idx, item in enumerate(raw_listings):
+                if not isinstance(item, dict):
+                    continue
+                formatted_listings.append({
+                    "id": item.get("id") or f"job-{idx + 1}",
+                    "title": item.get("title") or "Open Position",
+                    "company": item.get("company") or "Company Confidential",
+                    "location": item.get("location") or q_params.get("location") or "India",
+                    "provider": item.get("source") or item.get("provider") or "job_board",
+                    "url": item.get("url") or "",
+                    "skills": item.get("relevant_skills") or item.get("skills") or [],
+                    "employmentType": item.get("employment_type") or item.get("employmentType"),
+                    "postedAt": item.get("posted_at") or item.get("postedAt"),
+                    "remote": item.get("remote"),
+                })
+
+            card_status = "not_configured" if raw_status == "not_configured" else ("provider_error" if raw_status == "provider_error" and len(formatted_listings) == 0 else "configured")
             art = {
                 "type": "job_result_card",
                 "status": "completed",
                 "data": {
-                    "status": job_data.get("status", "not_configured") if isinstance(job_data, dict) else "not_configured",
-                    "listings": job_data.get("listings", []) if isinstance(job_data, dict) else [],
-                    "message": job_data.get("message", "Job search provider isn't connected yet.") if isinstance(job_data, dict) else "Job search provider isn't connected yet."
-                }
+                    "status": card_status,
+                    "listings": formatted_listings,
+                    "message": job_data.get("message") if isinstance(job_data, dict) else None,
+                },
             }
-            msg_text = "Live job search integration isn't connected yet. You can view provider status details in the Job Results artifact card."
+
+            if card_status == "not_configured":
+                msg_text = "Live job search integration isn't connected yet. You can view provider status details in the Job Results artifact card."
+            elif len(formatted_listings) > 0:
+                msg_text = (
+                    f"I searched live job boards for **{q_params['keywords']}** in **{q_params.get('location') or 'India'}** "
+                    f"and found **{len(formatted_listings)} matching opening(s)** tailored to your profile. "
+                    "Review direct apply links and required skills in the Job Opportunities card."
+                )
+            else:
+                msg_text = (
+                    f"I searched live job boards for **{q_params['keywords']}** in **{q_params.get('location') or 'India'}**, "
+                    "but no active openings matched those exact filters right now. Try broadening your role keywords or location in Job Matcher."
+                )
 
             if bus:
                 await bus.push({"type": "artifact", "artifact": art})
@@ -725,7 +898,7 @@ async def process_manager_request_async(
             return {"status": "failed", "error": err_msg}
 
     # Route 6: Skill Gap Analysis
-    elif "skill" in clean or "gap" in clean or "missing" in clean:
+    elif intent == "skill_gap":
         target_agent = "job_search_agent"
         tool_name = "analyze_skill_gap"
 

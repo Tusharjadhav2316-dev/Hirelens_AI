@@ -18,6 +18,7 @@ import {
   ProviderId,
 } from "./types";
 import { parseAgeInDays } from "./ranking";
+import { normalizeIndeedJobUrl } from "./providers/indeed";
 import {
   CompanyTypeOption,
   ExperienceLevel,
@@ -410,7 +411,7 @@ export function mapCanonicalJobToListing(job: CanonicalJob): JobListing {
     experienceLevel: inferExperienceLevel(job),
     companyType: inferCompanyType(job),
     description: job.description || undefined,
-    applyUrl: job.jobUrl,
+    applyUrl: normalizeIndeedJobUrl(job.jobUrl),
     sourceProviders: job.sourceProviders,
     sourceUrls: job.sourceUrls,
     publisher: job.publisher ?? null,

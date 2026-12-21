@@ -2,7 +2,9 @@ import os
 import sys
 import json
 import asyncio
+from contextlib import asynccontextmanager
 from typing import Optional
+import anyio
 from fastapi import FastAPI, Depends, Request
 from fastapi.responses import StreamingResponse
 from dotenv import load_dotenv
@@ -11,16 +13,31 @@ from dotenv import load_dotenv
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 from routes.health import router as health_router
+from routes.interview import router as interview_router
 from auth import verify_internal_jwt
 from schemas.events import ChatRequest
 from crew.event_bus import EventBus
 from crew.manager import process_manager_request_async
 
+from tools.openrouter_client import close_shared_http_client
+
 load_dotenv()
 
-app = FastAPI(title="HireLens Agent Service", version="1.0.0")
+
+@asynccontextmanager
+async def lifespan(_app: FastAPI):
+    try:
+        anyio.to_thread.current_default_thread_limiter().total_tokens = 128
+    except Exception:
+        pass
+    yield
+    close_shared_http_client()
+
+
+app = FastAPI(title="HireLens Agent Service", version="1.0.0", lifespan=lifespan)
 
 app.include_router(health_router)
+app.include_router(interview_router)
 
 @app.post("/chat")
 async def chat_endpoint(

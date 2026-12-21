@@ -178,3 +178,11 @@ Existing (in code): `useInterviewMicrophone`, `useVoiceActivityDetection`, `useI
 
 ## 13. Diagrams index
 Overall (§2) · question generation & evaluation flow (§4 + §2 per-answer) · mode-specific evaluation (§5 table + doc 05 contracts) · state machine (§9) · error/recovery (§9 + doc 06 failure matrix).
+
+---
+
+## 14. Day 08 Audit Addendum (Verified Implementation Deltas — 2026-12-15)
+Re-verification of HEAD (`dc3acc8`) on Day 08 confirmed Issues A–E and Defects F–L, plus three codebase deltas relative to the initial plan (see `evidence/interview-defect-inventory.md` and `evidence/interview-dependency-map.md`):
+1. **`prepare_interview_questions` ceiling (`10` vs `15`):** `agent-service/tools/interview_tools.py:50` clamps `safe_count = max(1, min(10, count))`, whereas `crew/interview_manager.py:18` and §12 specify `MAX_QUESTIONS_PER_SESSION = 15`. Day 10 must align `prepare_interview_questions` (and `test_interview_tools.py:21-33`) to support up to 15 planned questions.
+2. **Landing progress/history numeric score leakage (`NEW-2`):** `YourProgressCard.tsx:12-32` (`averageScore` fallback `77` and category percentage bars) and `RecentSessionsList.tsx:22-36` read forbidden `final_report.overall_score` / `final_report.score` fields. Day 13 UI consolidation must migrate both to qualitative band summaries matching §10 and ADR-12-14.
+3. **Canonical entry point & Agent Workspace separation (`NEW-3`):** Only `interview-trainer/page.tsx` and `interview-trainer/setup/page.tsx` call `createTrainerSession`; `agent/page.tsx:70-74` routes into legacy Sprint 9 `interview_session` and omits `config.count`. Trainer setup routes will consolidate onto a single canonical `createInterviewSession` helper on Days 9–13.

@@ -201,7 +201,7 @@ async function runTests() {
   assert.strictEqual(iJob.id, "indeed:indeed-abc-123");
   assert.strictEqual(iJob.title, "Frontend Developer (Fresher)");
   assert.strictEqual(iJob.company, "Tech Solutions India");
-  assert.strictEqual(iJob.jobUrl, "https://in.indeed.com/job/indeed-abc-123?locality=in");
+  assert.strictEqual(iJob.jobUrl, "https://in.indeed.com/viewjob?jk=indeed-abc-123");
   assert.strictEqual(iJob.remote, "unknown", "Indeed must not fabricate remote=true when location/title do not say remote");
   assert.ok(iJob.postedAt?.startsWith("2026"), "Posted date correctly parsed from epoch timestamp");
   assert.deepStrictEqual(iJob.sourceProviders, ["indeed"]);

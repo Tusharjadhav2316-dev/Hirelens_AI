@@ -51,7 +51,7 @@ Slot 12 was **Premium SaaS Features & Payments**. The product owner's directive 
 | 10 | **AI Interview Trainer — Dedicated Multimodal, Voice-First Interview Training** | 10 | Hard | ⚠️ Implementation present in repository (verified by Sprint 12 audit); formal close-out **not recorded** — owner to confirm (OQ-01) |
 | 10b | Career Roadmap & Learning Engine (displaced from slot 10) | 6 | Medium | ⬜ Not Started |
 | 11 | Finalized UI Implementation (Premium UI/UX Redesign) | 14 | Medium-Hard | ⚠️ Implementation present in repository (Sprint 11 components and pages verified by Sprint 12 audit); formal close-out **not recorded** — owner to confirm (OQ-01) |
-| 12 | **Real Job Discovery and Intelligent Interview Trainer** | 14 | Hard | 🟦 Architecture proposed (this document) — awaiting owner approval; **implementation not started** |
+| 12 | **Real Job Discovery and Intelligent Interview Trainer** | 14 | Hard | 🟨 Implemented & Automated QA Complete (Workstream A merged at `dc3acc8`; Workstream B pending owner Day 14 sign-off & live voice key) |
 | 12b | Premium SaaS Features & Payments (displaced from slot 12) | 7 | Hard | ⬜ Not Started |
 | 13 | Testing, Performance, Security & Optimization | 6 | Medium-Hard | ⬜ Not Started |
 | 14 | Production Launch & Deployment | 6 | Hard | ⬜ Not Started |
@@ -88,11 +88,11 @@ Slot 12 was **Premium SaaS Features & Payments**. The product owner's directive 
 
 ## Next Sprint (Upcoming)
 
-### Sprint 12 — Real Job Discovery and Intelligent Interview Trainer 🟦 Architecture Proposed — 0% Implementation
-**Goal:** (A) connect the existing Job Search UI to a real provider (Adzuna, pending India-coverage verification) with explainable resume-to-job matching, authenticated saved jobs and application tracking, caching and quota control; (B) make the existing Interview Trainer personalised, mode-specific and adaptive by moving planning, evaluation, session state and reporting to the backend and removing fabricated report data.
-**Key audit findings:** Job Search runs on a hardcoded demo array with literal match scores and localStorage persistence; Interview Trainer defects confirmed (question-count drift 3/5/8 → 5, hardcoded report metrics, mode mismatch, frontend-generated questions, no resume/JD reaching the backend) plus seven more (stream-protocol mismatch, wrong-question evaluation, discarded speech signals, disconnected adaptive state, client-held session, non-mode-aware evaluator, divergent setup flows).
-**Status:** documentation package `Sprint_12/` created; **not approved; not implemented.**
-**See:** `Sprint_12/00_Sprint_12_Master_Plan.md`, `Day_01.md`–`Day_14.md`.
+### Sprint 12 — Real Job Discovery and Intelligent Interview Trainer 🟨 Automated QA Complete (Pending Owner Sign-Off)
+**Actual Outcome (Days 1–14):**
+- **Workstream A (Days 1–7, merged `dc3acc8`):** Replaced hardcoded `DEMO_JOB_LISTINGS` with 3-provider RapidAPI search (JSearch, Indeed, Glassdoor) orchestrated concurrently in Next.js `/api/jobs/search` with atomic quota budgeting, 6h/24h cache, circuit breaker, evidence-gated ATS match scoring, `Link Opened` vs confirmed `Applied` tracking, Firestore persistence, client filters/autocomplete, and live Chrome QA.
+- **Workstream B (Days 8–14):** Migrated Interview Trainer sessions to server-authoritative Next.js endpoints + Python strategies across all 5 canonical modes (`technical`, `hr_behavioral`, `aptitude`, `company_specific`, `custom`), server-only `private/answerKeys` zero-LLM deterministic aptitude grading, anti-hallucination company claims & JD requirement extraction, role-agnostic custom topic rubrics, bounded `floor(N/2)` adaptive follow-ups, Coaching/Mock style enforcement with single Coaching retry, `.strict()` speech/visual signal persistence, and measured server-side `TrainerReport` generation (`204/204` pytest, `interviewDay14AcceptanceMatrix.test.ts` `5/5`, `next build --webpack` `35/35`, `tsc` `0` errors). Live Sarvam STT/TTS voice QA logged **BLOCKED** (`SPEECH_PROVIDER_API_KEY` absent).
+**See:** `Sprint_12/evidence/workstream-a-acceptance-report.md`, `Sprint_12/evidence/workstream-b-acceptance-report.md`, `Sprint_12/evidence/unresolved-defects.md`, `Sprint_12/09_Sprint_Acceptance_Checklist.md`.
 
 
 

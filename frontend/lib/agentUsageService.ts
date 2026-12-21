@@ -2,6 +2,7 @@ import { getApps, getApp, initializeApp, cert } from "firebase-admin/app";
 import { getFirestore, FieldValue } from "firebase-admin/firestore";
 
 export const DAILY_AGENT_REQUEST_LIMIT = 50;
+export const TRAINER_DAILY_CALL_LIMIT = Number(process.env.TRAINER_DAILY_CALL_LIMIT || 120);
 
 function getAdminDb() {
     const serviceAccount = {
@@ -68,6 +69,50 @@ export async function checkAndIncrementUsage(uid: string): Promise<UsageCheckRes
     } catch (error) {
         // Log safe server-side error without exposing credentials or internal details
         console.error("[agentUsageService] Firestore rate limit transaction error (Failing open per soft-limit policy):", error);
+        return { allowed: true, count: 0 };
+    }
+}
+
+/**
+ * Separate daily quota counter (`trainerCalls`) on users/{uid}/agentUsage/{date}
+ * so Interview Trainer traffic never consumes AI Career Agent's daily chat allowance.
+ */
+export async function checkAndIncrementTrainerUsage(uid: string): Promise<UsageCheckResult> {
+    if (!uid || typeof uid !== "string" || !uid.trim()) {
+        return { allowed: false, count: 0 };
+    }
+
+    const limit = Number.isFinite(TRAINER_DAILY_CALL_LIMIT) && TRAINER_DAILY_CALL_LIMIT > 0
+        ? TRAINER_DAILY_CALL_LIMIT
+        : 120;
+
+    try {
+        const db = getAdminDb();
+        const todayKey = new Date().toISOString().split("T")[0];
+        const docRef = db.doc(`users/${uid}/agentUsage/${todayKey}`);
+
+        return await db.runTransaction(async (transaction) => {
+            const snap = await transaction.get(docRef);
+            const currentCount = snap.exists ? (snap.data()?.trainerCalls ?? 0) : 0;
+
+            if (currentCount >= limit) {
+                return { allowed: false, count: currentCount };
+            }
+
+            const newCount = currentCount + 1;
+            transaction.set(
+                docRef,
+                {
+                    trainerCalls: newCount,
+                    updatedAt: FieldValue.serverTimestamp(),
+                },
+                { merge: true }
+            );
+
+            return { allowed: true, count: newCount };
+        });
+    } catch (error) {
+        console.error("[agentUsageService] Trainer quota transaction error (Failing open):", error);
         return { allowed: true, count: 0 };
     }
 }

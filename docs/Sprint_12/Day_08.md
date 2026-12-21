@@ -1,6 +1,6 @@
 # Sprint 12 — Day 08 — Session Engine Audit
 
-> **WORKSTREAM B — Interview Trainer Engine Enhancement** · Status: **PLANNED — not started.** Everything marked *proposed* is a plan; nothing here is implemented. Paths marked ✔ were verified in the repository during this audit; paths marked *(proposed)* do not exist yet.
+> **WORKSTREAM B — Interview Trainer Engine Enhancement** · Status: **COMPLETED (Audit & Evidence Only — Awaiting Owner Review Gate).** Executed at commit `dc3acc8` with zero application source modifications. See `evidence/interview-defect-inventory.md`, `evidence/interview-dependency-map.md`, and `evidence/interview-baseline-test-report.md`.
 
 ## 1. Day Title and Objective
 **Day 08 — Session Engine Audit.** Re-verify Issues A–E and the additional defects F–L against the repository as it stands after Workstream A, run the interview regression baseline, and produce the confirmed issue inventory and implementation dependency map. Documentation and tests-as-evidence only.
@@ -36,7 +36,7 @@ If a defect is **no longer present** (code changed), mark it `RESOLVED-BEFORE-SP
 Evidence-based: each defect has a reproduction that a coding agent can re-run, ideally encoded as a **failing test written in Day 9** (listed here as the target tests: IT-02, IT-19, IT-25 and the Defect F parser test).
 
 ## 12. Manual QA Checklist
-☐ Every issue A–E and defect F–L has status CONFIRMED / RESOLVED / NEW with evidence ☐ Baseline report committed ☐ Dependency map reviewed ☐ List of tests to update agreed.
+☑ Every issue A–E and defect F–L has status CONFIRMED / RESOLVED / NEW with evidence (`evidence/interview-defect-inventory.md`, plus `NEW-1`, `NEW-2`, `NEW-3`) ☑ Baseline report committed (`evidence/interview-baseline-test-report.md`) ☑ Dependency map reviewed (`evidence/interview-dependency-map.md`) ☑ List of tests to update agreed (AC-B4 & AC-B5 verified).
 
 ## 13. Acceptance Criteria
 AC-B1: confirmed issue inventory complete with reproductions. AC-B2: dependency map exists. AC-B3: baseline results recorded. AC-B4: tests that encode defects identified. AC-B5: no application code changed.

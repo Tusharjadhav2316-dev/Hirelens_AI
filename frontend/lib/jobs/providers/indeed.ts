@@ -25,6 +25,53 @@ interface RawIndeedHit {
   pub_date_ts_milli?: number;
 }
 
+/**
+ * Normalizes Indeed links from RapidAPI (`/job/<id>?locality=in`) into valid
+ * canonical Indeed web links (`/viewjob?jk=<id>`) so clicking Apply never fails
+ * with `Missing required parameter: jk`.
+ */
+export function normalizeIndeedJobUrl(
+  rawLink: string,
+  fallbackId?: string | number,
+  fallbackLocality?: string
+): string {
+  const trimmed = (rawLink || "").trim();
+  if (!trimmed && !fallbackId) return "";
+
+  const absUrl = trimmed.startsWith("http")
+    ? trimmed
+    : trimmed
+    ? `https://${(fallbackLocality || "in").toLowerCase()}.indeed.com${trimmed.startsWith("/") ? "" : "/"}${trimmed}`
+    : "";
+
+  if (!absUrl) {
+    return `https://${(fallbackLocality || "in").toLowerCase()}.indeed.com/viewjob?jk=${encodeURIComponent(String(fallbackId))}`;
+  }
+
+  try {
+    const parsed = new URL(absUrl);
+    if (!/(^|\.)indeed\.[a-z.]+$/i.test(parsed.hostname)) {
+      return absUrl;
+    }
+    if (parsed.searchParams.get("jk")) {
+      return parsed.toString();
+    }
+    const jobPathMatch = parsed.pathname.match(/^\/job\/([A-Za-z0-9_-]+)/);
+    const jk = jobPathMatch?.[1] || (fallbackId ? String(fallbackId).trim() : "");
+    if (!jk) {
+      return absUrl;
+    }
+    const localityParam = (parsed.searchParams.get("locality") || fallbackLocality || "").trim().toLowerCase();
+    const host =
+      localityParam && /^[a-z]{2}$/.test(localityParam)
+        ? `${localityParam}.indeed.com`
+        : parsed.hostname;
+    return `https://${host}/viewjob?jk=${encodeURIComponent(jk)}`;
+  } catch {
+    return absUrl;
+  }
+}
+
 export class IndeedAdapter implements JobProviderAdapter {
   readonly providerId: ProviderId = "indeed";
 
@@ -204,9 +251,11 @@ export class IndeedAdapter implements JobProviderAdapter {
         .filter((h) => h && (h.title || h.job_title) && Boolean(h.link))
         .map((h) => {
           const rawLink = (h.link || "").trim();
-          const jobUrl = rawLink.startsWith("http")
-            ? rawLink
-            : `https://in.indeed.com${rawLink.startsWith("/") ? "" : "/"}${rawLink}`;
+          const jobUrl = normalizeIndeedJobUrl(
+            rawLink,
+            h.id,
+            h.locality || request.countryCode || "in"
+          );
 
           let postedAt: string | null = null;
           if (h.pub_date_ts_milli) {

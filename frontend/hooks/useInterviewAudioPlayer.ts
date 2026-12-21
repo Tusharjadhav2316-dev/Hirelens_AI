@@ -28,6 +28,7 @@ export function useInterviewAudioPlayer() {
     const [isMuted, setIsMuted] = useState<boolean>(false);
     const [currentCaption, setCurrentCaption] = useState<string>("");
     const [isAutoplayBlocked, setIsAutoplayBlocked] = useState<boolean>(false);
+    const [ttsUnavailable, setTtsUnavailable] = useState<boolean>(false);
 
     // Hook-scoped refs (zero module globals)
     const audioElementRef = useRef<HTMLAudioElement | null>(null);
@@ -99,8 +100,8 @@ export function useInterviewAudioPlayer() {
         isProcessingQueueRef.current = true;
         setCurrentCaption(item.text);
 
-        // Mute Optimization: If muted, do not request TTS or play audio
-        if (isMuted) {
+        // Mute / Fallback Optimization: If muted or TTS is unconfigured, skip TTS request cleanly
+        if (isMuted || ttsUnavailable) {
             setPlaybackState("IDLE");
             item.options?.onEnd?.();
             isProcessingQueueRef.current = false;
@@ -145,6 +146,7 @@ export function useInterviewAudioPlayer() {
                 const errData = await response.json().catch(() => ({}));
                 if (response.status === 503 || errData?.canFallbackToText) {
                     // Fallback cleanly to captions without throwing fatal error
+                    setTtsUnavailable(true);
                     setPlaybackState("IDLE");
                     item.options?.onEnd?.();
                     isProcessingQueueRef.current = false;
@@ -250,7 +252,7 @@ export function useInterviewAudioPlayer() {
             isProcessingQueueRef.current = false;
             processQueue();
         }
-    }, [isMuted, revokeActiveBlobUrl]);
+    }, [isMuted, ttsUnavailable, revokeActiveBlobUrl]);
 
     // Enqueue an utterance for trainer speech
     const speak = useCallback((text: string, options?: SpeakOptions) => {
@@ -314,6 +316,7 @@ export function useInterviewAudioPlayer() {
         isMuted,
         currentCaption,
         isAutoplayBlocked,
+        ttsUnavailable,
         speak,
         stopSpeaking,
         toggleMute,

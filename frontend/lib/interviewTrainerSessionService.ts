@@ -164,7 +164,7 @@ export async function updateSessionStatus(
  */
 export async function saveSessionReport(
   sessionId: string,
-  finalReport: Record<string, any>,
+  finalReport: Record<string, unknown>,
   explicitToken?: string
 ): Promise<InterviewTrainerSession> {
   const headers = await getAuthHeader(explicitToken);
@@ -190,13 +190,21 @@ export async function saveSessionReport(
 /**
  * Deletes a session document.
  */
+export {
+  createInterviewSession,
+  getInterviewSession,
+  patchInterviewStatus,
+  submitInterviewAnswer,
+  completeInterviewSession,
+} from "@/lib/interviewSessionClient";
+
 export async function deleteTrainerSession(
   sessionId: string,
   explicitToken?: string
 ): Promise<boolean> {
   const headers = await getAuthHeader(explicitToken);
 
-  const res = await fetch(`/api/interview/session?sessionId=${encodeURIComponent(sessionId)}`, {
+  const res = await fetch(`/api/interview/session/${encodeURIComponent(sessionId)}`, {
     method: "DELETE",
     headers,
   });

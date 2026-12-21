@@ -1,7 +1,6 @@
 import {
     ATS_SCORING_CONFIG,
-    MASTER_STOP_WORDS,
-    RECOGNIZED_TECHNICAL_PHRASES
+    MASTER_STOP_WORDS
 } from "./atsConfig";
 import { extractCanonicalKeywords } from "./keywordExtractor";
 
@@ -20,11 +19,25 @@ export interface ATSFlags {
     experienceGap: boolean;
 }
 
+export interface ATSSectionScores {
+    summary: number;
+    experience: number;
+    skills: number;
+    projects: number;
+    education: number;
+}
+
 export interface ATSResult {
     mode: "Quality" | "Match";
     finalScore: number;
     breakdown: ATSBreakdownItem[];
     flags: ATSFlags;
+    keywordDensityScore?: number;
+    impactScore?: number;
+    completenessScore?: number;
+    sectionScores?: ATSSectionScores;
+    warnings?: string[];
+    suggestions?: string[];
 }
 
 const WEAK_VERBS = [
@@ -280,7 +293,7 @@ export function calculateATSExperienceScore(resumeText: string, jobDescription: 
     }
     // 2. Internship Category
     else if (hasInternship || hasFreelance || hasResearch) {
-        let base = cfg.internship.base; // 40
+        const base = cfg.internship.base; // 40
         let bonus = 0;
         if (hasProjects) bonus += 10;
         if (hasQuant) bonus += 5;
@@ -291,7 +304,7 @@ export function calculateATSExperienceScore(resumeText: string, jobDescription: 
     }
     // 3. Projects + Leadership Category
     else if (hasProjects && hasLeadership) {
-        let base = cfg.projectsLeadership.base; // 25
+        const base = cfg.projectsLeadership.base; // 25
         let bonus = 0;
         if (hasQuant) bonus += 10;
         bonus += 5; // Bullet detail
@@ -301,15 +314,15 @@ export function calculateATSExperienceScore(resumeText: string, jobDescription: 
     }
     // 4. Strong Projects + Quantified Impact Category
     else if (hasProjects && hasQuant) {
-        let base = cfg.strongProjectsQuantified.base; // 20
-        let bonus = 10;
+        const base = cfg.strongProjectsQuantified.base; // 20
+        const bonus = 10;
         score = Math.min(cfg.strongProjectsQuantified.max, base + bonus); // Max 35
         if (jdYears > 0) gap = true;
     }
     // 5. Standard Projects Only Category
     else if (hasProjects) {
-        let base = cfg.projectsOnly.base; // 15
-        let bonus = 5; // Content present
+        const base = cfg.projectsOnly.base; // 15
+        const bonus = 5; // Content present
         score = Math.min(cfg.projectsOnly.max, base + bonus); // Max 25
         if (jdYears > 0) gap = true;
     }
@@ -435,6 +448,215 @@ export function calculateFormattingScore(resumeText: string, includeQuantificati
     return { score: Math.min(100, Math.max(0, formatScore)), lowWordCount };
 }
 
+function extractSectionBlock(resumeText: string, targetHeaderRegex: RegExp): string {
+    const lines = resumeText.split(/\r?\n/);
+    const ANY_SECTION_HEADER = /^\s*(?:summary|professional\s+summary|profile|objective|career\s+objective|work\s+experience|professional\s+experience|employment\s+history|work\s+history|experience|projects|academic\s+projects|personal\s+projects|key\s+projects|selected\s+projects|technical\s+skills|skills|technologies|tools|core\s+competencies|education|academic\s+background|certifications|achievements|awards|languages|references)\b[:\s]*$/i;
+    const ANY_SECTION_PREFIX = /^\s*(?:summary|professional\s+summary|profile|objective|work\s+experience|professional\s+experience|employment\s+history|experience|projects|academic\s+projects|personal\s+projects|technical\s+skills|skills|education|certifications|achievements|awards)\b\s*[:\-]?/i;
+
+    let collecting = false;
+    const collected: string[] = [];
+    for (const line of lines) {
+        const trimmed = line.trim();
+        if (!trimmed) continue;
+        if (targetHeaderRegex.test(trimmed)) {
+            collecting = true;
+            const colonIdx = trimmed.indexOf(":");
+            if (colonIdx !== -1 && colonIdx < trimmed.length - 1) {
+                collected.push(trimmed.slice(colonIdx + 1).trim());
+            }
+            continue;
+        }
+        if (collecting) {
+            if (ANY_SECTION_HEADER.test(trimmed) || (trimmed.length < 40 && ANY_SECTION_PREFIX.test(trimmed) && !/^[•\-*]/.test(trimmed))) {
+                break;
+            }
+            collected.push(line);
+        }
+    }
+    return collected.join("\n");
+}
+
+function hasBoundaryToken(haystackLower: string, term: string): boolean {
+    const clean = term.trim().toLowerCase();
+    if (!clean) return false;
+    const escaped = clean.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+    const regex = new RegExp(`(?:^|[^a-z0-9])${escaped}(?=$|[^a-z0-9])`, "i");
+    return regex.test(haystackLower);
+}
+
+function computeRichAtsSignals(params: {
+    resumeText: string;
+    expScore: number;
+    skillsScore: number;
+    eduScore: number;
+    impactScore: number;
+    weakVerbsList: string[];
+    missingKeywords: string[];
+    targetKeywords?: string[];
+}): {
+    keywordDensityScore: number;
+    completenessScore: number;
+    sectionScores: ATSSectionScores;
+    warnings: string[];
+    suggestions: string[];
+} {
+    const {
+        resumeText,
+        expScore,
+        skillsScore,
+        eduScore,
+        weakVerbsList,
+        missingKeywords,
+        targetKeywords,
+    } = params;
+
+    const warnings: string[] = [];
+    const suggestions: string[] = [];
+
+    // 1. Real ATS Parser Completeness (Email, Phone, Links, Section Headers, Dates)
+    const hasEmail = /[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}/.test(resumeText);
+    const hasPhone = /(?:\+?\d[\d\s().-]{7,}\d)/.test(resumeText);
+    const hasProfileUrl = /(?:linkedin\.com|github\.com|https?:\/\/)/i.test(resumeText);
+    const hasDates = /\b(?:jan|feb|mar|apr|may|jun|jul|aug|sep|sept|oct|nov|dec|20\d{2}|19\d{2}|present|current)\b/i.test(resumeText);
+    const hasExpOrProjHeader = /\b(?:work\s+experience|professional\s+experience|employment|experience|projects|internship)\b/i.test(resumeText);
+    const hasSkillsHeader = detectSkillsSection(resumeText);
+    const hasEduHeader = detectEducation(resumeText);
+
+    let completenessScore = 0;
+    if (hasEmail) completenessScore += 25;
+    else warnings.push("No email address detected for ATS contact field parsing.");
+
+    if (hasPhone) completenessScore += 20;
+    else warnings.push("No phone number detected for recruiter contact extraction.");
+
+    if (hasProfileUrl) completenessScore += 15;
+    else suggestions.push("Add a LinkedIn, GitHub, or portfolio link to strengthen profile completeness.");
+
+    if (hasExpOrProjHeader) completenessScore += 10;
+    else warnings.push("Missing a clear Experience or Projects section header.");
+
+    if (hasSkillsHeader) completenessScore += 8;
+    else warnings.push("Missing a dedicated Skills / Technical Skills header.");
+
+    if (hasEduHeader) completenessScore += 7;
+    else warnings.push("Missing an Education / Degree section.");
+
+    if (hasDates) completenessScore += 15;
+    else warnings.push("Missing standard parseable dates (e.g., Jan 2025 - Present) for timeline extraction.");
+
+    // 2. Contextual Keyword Integration (how many skills/keywords appear inside Experience + Projects)
+    const expText = extractEmploymentText(resumeText);
+    const projText = extractSectionBlock(
+        resumeText,
+        /^\s*(?:projects|academic\s+projects|personal\s+projects|key\s+projects|selected\s+projects)\b/i
+    );
+    const evidenceText = `${expText}\n${projText}`.trim().toLowerCase() || resumeText.toLowerCase();
+
+    let candidateSkills: string[] = [];
+    if (targetKeywords && targetKeywords.length > 0) {
+        candidateSkills = targetKeywords;
+    } else {
+        const skillsText = extractSkillsText(resumeText);
+        candidateSkills = extractKeywords(skillsText || resumeText);
+    }
+
+    const evidenceCanonical = extractCanonicalKeywords(`${expText}\n${projText}`);
+    let keywordDensityScore = 0;
+    if (candidateSkills.length > 0) {
+        const uniqueSkills = Array.from(new Set(candidateSkills)).slice(0, 25);
+        const evidenced = uniqueSkills.filter(
+            (sk) =>
+                evidenceCanonical.normalizedSet.has(sk.toLowerCase()) ||
+                hasBoundaryToken(evidenceText, sk)
+        );
+        const unEvidenced = uniqueSkills.filter(
+            (sk) =>
+                !evidenceCanonical.normalizedSet.has(sk.toLowerCase()) &&
+                !hasBoundaryToken(evidenceText, sk)
+        );
+        keywordDensityScore = Math.round((evidenced.length / uniqueSkills.length) * 100);
+        if (!targetKeywords && unEvidenced.length > 0) {
+            suggestions.push(
+                `Demonstrate listed skills inside experience/project bullets: ${unEvidenced.slice(0, 5).join(", ")}.`
+            );
+        }
+    }
+
+    // 3. Per-Section Diagnostics
+    const summaryText = extractSectionBlock(
+        resumeText,
+        /^\s*(?:summary|professional\s+summary|career\s+objective|objective|profile)\b/i
+    );
+    const summaryWords = summaryText.trim() ? summaryText.trim().split(/\s+/).length : 0;
+    let summaryScore = 20;
+    if (summaryWords > 0) {
+        summaryScore = 70;
+        if (summaryWords >= 20 && summaryWords <= 75) summaryScore += 20;
+        else if (summaryWords < 20) {
+            summaryScore -= 10;
+            suggestions.push("Expand your Professional Summary to 20-60 words targeting your desired role.");
+        } else {
+            suggestions.push("Tighten your Professional Summary to under 75 words for fast recruiter scanning.");
+        }
+        if (detectQuantification(summaryText) || extractKeywords(summaryText).length >= 3) {
+            summaryScore = Math.min(100, summaryScore + 10);
+        }
+    } else {
+        suggestions.push("Add a concise 2-3 sentence Professional Summary at the top of your resume.");
+    }
+
+    let projectsScore = 25;
+    if (projText.trim().length > 0) {
+        const projWords = projText.trim().split(/\s+/).length;
+        const projBullets = (projText.match(/(?:^|\n)\s*[•\-*]/g) || []).length;
+        const projQuant = detectQuantification(projText);
+        projectsScore = 55;
+        if (projBullets >= 2) projectsScore += 15;
+        else suggestions.push("Use bullet points under Projects describing architecture, stack, and outcomes.");
+        if (projWords >= 40) projectsScore += 15;
+        if (projQuant) projectsScore += 15;
+        else suggestions.push("Add measurable outcomes (users, latency, accuracy %, scale) inside your Project bullets.");
+        projectsScore = Math.min(100, projectsScore);
+    } else {
+        suggestions.push("Add a Projects section highlighting practical builds and technologies used.");
+    }
+
+    const totalWords = resumeText.trim().split(/\s+/).filter(Boolean).length;
+    if (totalWords < 220) {
+        warnings.push(`Resume word count is low (${totalWords} words); aim for 350-800 words of concrete detail.`);
+    } else if (totalWords > 1100) {
+        suggestions.push(`Resume is wordy (${totalWords} words); tighten bullet phrasing for 1-2 page readability.`);
+    }
+
+    if (resumeText.includes("|") && (resumeText.match(/\|/g) || []).length > 8) {
+        suggestions.push("Avoid excessive pipe/table column separators that can scramble Workday/Greenhouse parsers.");
+    }
+
+    if (weakVerbsList.length > 0) {
+        suggestions.push(`Replace passive verbs (${weakVerbsList.slice(0, 4).join(", ")}) with action verbs like Engineered, Architected, Automated.`);
+    }
+    if (!detectQuantification(resumeText)) {
+        warnings.push("No quantified metrics detected (%, x speedup, user/request counts, revenue, latency).");
+    }
+    if (missingKeywords.length > 0) {
+        warnings.push(`Missing target JD keywords: ${missingKeywords.slice(0, 6).join(", ")}`);
+    }
+
+    return {
+        keywordDensityScore: Math.min(100, Math.max(0, keywordDensityScore)),
+        completenessScore: Math.min(100, Math.max(0, completenessScore)),
+        sectionScores: {
+            summary: Math.round(summaryScore),
+            experience: Math.round(expScore),
+            skills: Math.round(skillsScore),
+            projects: Math.round(projectsScore),
+            education: Math.round(eduScore),
+        },
+        warnings: Array.from(new Set(warnings)),
+        suggestions: Array.from(new Set(suggestions)),
+    };
+}
+
 // ----------------------------------------------------------------------------
 // MODE 1: RESUME QUALITY SCORE (NO JD REQUIRED)
 // ----------------------------------------------------------------------------
@@ -482,12 +704,22 @@ export function analyzeResumeQuality(resumeText: string): ATSResult {
     let eduScore = 100;
     if (!detectEducation(resumeText)) eduScore = 20;
 
-    let finalScore =
+    const finalScore =
         (formatScore * weights.formatting) +
         (expScore * weights.experience) +
         (impactScore * weights.impact) +
         (skillsScore * weights.skills) +
         (eduScore * weights.education);
+
+    const rich = computeRichAtsSignals({
+        resumeText,
+        expScore,
+        skillsScore,
+        eduScore,
+        impactScore,
+        weakVerbsList,
+        missingKeywords: [],
+    });
 
     return {
         mode: "Quality",
@@ -506,7 +738,13 @@ export function analyzeResumeQuality(resumeText: string): ATSResult {
             lowWordCount,
             missingEducation: eduScore < 50,
             experienceGap: false
-        }
+        },
+        keywordDensityScore: rich.keywordDensityScore,
+        impactScore: Math.round(impactScore),
+        completenessScore: rich.completenessScore,
+        sectionScores: rich.sectionScores,
+        warnings: rich.warnings,
+        suggestions: rich.suggestions,
     };
 }
 
@@ -528,26 +766,28 @@ export function analyzeResumeMatch(resumeText: string, jobDescription: string): 
     // 1. Technical Keyword Extraction & Required vs Preferred Weighting
     const jdKeywords = extractKeywords(jobDescription);
     const resumeNorm = normalizeText(resumeText);
+    const resumeCanonical = extractCanonicalKeywords(resumeText);
 
     // Identify required section keywords (if JD contains "Required" or "Requirements")
     const reqSectionMatch = jobDescription.match(/(?:required\s+skills|requirements|basic\s+qualifications|core\s+tech)([\s\S]*?)(?:preferred|nice\s+to\s+have|responsibilities|$)/i);
     const reqSectionText = reqSectionMatch ? reqSectionMatch[1] : "";
-    const reqKeywordsSet = new Set(extractKeywords(reqSectionText));
+    const reqKeywordsSet = new Set(extractKeywords(reqSectionText).map((k) => k.toLowerCase()));
 
     let matchedWeightedScore = 0;
     let maxWeightedScore = 0;
     const missingKeywords: string[] = [];
 
     for (const keyword of jdKeywords) {
-        const isRequired = reqKeywordsSet.has(keyword);
+        const lowerKw = keyword.toLowerCase();
+        const isRequired = reqKeywordsSet.has(lowerKw);
         const weight = isRequired ? weights.requiredSkillMultiplier : weights.preferredSkillMultiplier;
         maxWeightedScore += weight;
 
-        if (resumeNorm.includes(keyword)) {
+        if (resumeCanonical.normalizedSet.has(lowerKw) || hasBoundaryToken(resumeNorm, lowerKw)) {
             matchedWeightedScore += weight;
         } else {
             // Only add technical non-boilerplate keywords to missing list
-            if (!MASTER_STOP_WORDS.has(keyword)) {
+            if (!MASTER_STOP_WORDS.has(lowerKw)) {
                 missingKeywords.push(keyword);
             }
         }
@@ -559,6 +799,9 @@ export function analyzeResumeMatch(resumeText: string, jobDescription: string): 
     // 2. Formatting & Parseability
     const { score: formatScore, lowWordCount } = calculateFormattingScore(resumeText, true);
     const noQuantification = !detectQuantification(resumeText);
+    const quantMatches = (resumeText.match(/(\d+[xX×]|\d+%|\+\d+%|\$[\d,.]+[KkMmBb]?|\b(?:doubled|tripled|quadrupled)\b|\d+\s*(?:users|clients|customers|revenue|dollars|projects|systems|teams|engineers|features|releases|services|applications|updates|requests|transactions|events|records|downloads|stars|workshops|members|students))/gi) || []).length;
+    const impactScore =
+        quantMatches === 0 ? 20 : quantMatches <= 2 ? 55 : quantMatches <= 5 ? 80 : 100;
 
     // 3. Calibrated Experience Relevance
     const { score: experienceScore, gap: experienceGap } = calculateATSExperienceScore(resumeText, jobDescription);
@@ -593,6 +836,17 @@ export function analyzeResumeMatch(resumeText: string, jobDescription: string): 
         finalScore = Math.min(finalScore, 95);
     }
 
+    const rich = computeRichAtsSignals({
+        resumeText,
+        expScore: experienceScore,
+        skillsScore: keywordScore,
+        eduScore: educationScore,
+        impactScore,
+        weakVerbsList,
+        missingKeywords: missingKeywords.slice(0, 15),
+        targetKeywords: jdKeywords,
+    });
+
     return {
         mode: "Match",
         finalScore: Math.round(finalScore),
@@ -609,6 +863,12 @@ export function analyzeResumeMatch(resumeText: string, jobDescription: string): 
             lowWordCount,
             missingEducation,
             experienceGap
-        }
+        },
+        keywordDensityScore: rich.keywordDensityScore,
+        impactScore: Math.round(impactScore),
+        completenessScore: rich.completenessScore,
+        sectionScores: rich.sectionScores,
+        warnings: rich.warnings,
+        suggestions: rich.suggestions,
     };
 }
