@@ -59,7 +59,11 @@ export function getRazorpayKeySecret(): string {
 }
 
 export function getRazorpayWebhookSecret(): string {
-  return (process.env.RAZORPAY_WEBHOOK_SECRET || "").trim();
+  return (
+    process.env.RAZORPAY_WEBHOOK_SECRET ||
+    process.env.razorpay_webhook_secret ||
+    ""
+  ).trim();
 }
 
 export function isRazorpayConfigured(): boolean {
