@@ -1,7 +1,7 @@
 import crypto from "crypto";
 import { NextResponse } from "next/server";
 import { verifyAuth } from "@/lib/verifyAuth";
-import { checkAndIncrementUsage, DAILY_AGENT_REQUEST_LIMIT } from "@/lib/agentUsageService";
+import { checkAndConsumePlanQuota, planLimitExceededResponse } from "@/lib/entitlements";
 
 /**
  * Generates a signed HS256 JWT for internal service-to-service authentication.
@@ -37,7 +37,7 @@ export async function POST(req: Request) {
     let decodedUser: { uid: string };
     try {
         decodedUser = await verifyAuth(req);
-    } catch (authError) {
+    } catch {
         return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }
 
@@ -45,13 +45,10 @@ export async function POST(req: Request) {
         return NextResponse.json({ error: "Unauthorized: Invalid identity claim" }, { status: 401 });
     }
 
-    // 2. Atomic server-side rate-limit check (50 requests/day ceiling)
-    const { allowed, count } = await checkAndIncrementUsage(decodedUser.uid);
-    if (!allowed) {
-        return NextResponse.json(
-            { error: `Daily AI agent request limit reached (${DAILY_AGENT_REQUEST_LIMIT} requests/day). Please try again tomorrow.` },
-            { status: 429 }
-        );
+    // 2. Atomic tier-aware daily rate-limit check (Free: 5/day, Pro: 100/day)
+    const quota = await checkAndConsumePlanQuota(decodedUser.uid, "agent");
+    if (!quota.allowed) {
+        return planLimitExceededResponse(quota);
     }
 
     // 3. Validate internal service secret configuration
@@ -95,12 +92,13 @@ export async function POST(req: Request) {
             body: requestBodyText || "{}",
             signal: controller.signal,
         });
-    } catch (networkError: any) {
+    } catch (networkError: unknown) {
         clearTimeout(timeoutId);
-        const isAbort = networkError.name === "AbortError";
+        const err = networkError as { name?: string; message?: string };
+        const isAbort = err?.name === "AbortError";
         console.error(
             "Agent Service Proxy Connection Error:",
-            isAbort ? "Request timed out after 15s" : networkError.message
+            isAbort ? "Request timed out after 15s" : err?.message || "Unknown network error"
         );
         return NextResponse.json(
             { error: "Agent service is currently unavailable." },

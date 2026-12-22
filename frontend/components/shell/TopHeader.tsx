@@ -1,7 +1,8 @@
 "use client";
 
 import { useAuth } from "@/contexts/AuthContext";
-import { Bell, Menu, Sparkles, ChevronDown, LogOut, User as UserIcon } from "lucide-react";
+import { useSubscriptionPlan } from "@/hooks/useSubscriptionPlan";
+import { Bell, Menu, Sparkles, ChevronDown, LogOut, User as UserIcon, Crown } from "lucide-react";
 import { useState } from "react";
 import { auth } from "@/lib/firebase";
 import { signOut } from "firebase/auth";
@@ -16,6 +17,7 @@ interface TopHeaderProps {
 
 export default function TopHeader({ onMenuClick }: TopHeaderProps) {
   const { user } = useAuth();
+  const { isPro } = useSubscriptionPlan();
   const [isProfileOpen, setIsProfileOpen] = useState(false);
 
   const handleSignOut = async () => {
@@ -59,14 +61,24 @@ export default function TopHeader({ onMenuClick }: TopHeaderProps) {
 
       {/* Right Side - Upgrade CTA, Theme, Notifications & User Chip */}
       <div className="flex items-center gap-2.5 ml-auto">
-        {/* Upgrade Chip CTA */}
-        <button
-          onClick={() => toast.info("Pro plans coming soon in Sprint 12!")}
-          className="hidden sm:inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-gradient-to-r from-indigo-600 to-violet-600 hover:from-indigo-500 hover:to-violet-500 text-white text-xs font-semibold shadow-xs shadow-indigo-500/20 transition-all active:scale-[0.98]"
-        >
-          <Sparkles className="w-3.5 h-3.5 text-indigo-200" />
-          <span>Upgrade</span>
-        </button>
+        {/* Upgrade CTA / Active Pro Badge */}
+        {isPro ? (
+          <Link
+            href="/dashboard/settings?tab=subscription"
+            className="hidden sm:inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-emerald-50 dark:bg-emerald-950/60 border border-emerald-200 dark:border-emerald-800 text-emerald-700 dark:text-emerald-300 text-xs font-bold shadow-2xs transition-all hover:bg-emerald-100 dark:hover:bg-emerald-900/60"
+          >
+            <Crown className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" />
+            <span>Pro Active</span>
+          </Link>
+        ) : (
+          <Link
+            href="/pricing"
+            className="hidden sm:inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-gradient-to-r from-indigo-600 to-violet-600 hover:from-indigo-500 hover:to-violet-500 text-white text-xs font-semibold shadow-xs shadow-indigo-500/20 transition-all active:scale-[0.98]"
+          >
+            <Sparkles className="w-3.5 h-3.5 text-indigo-200" />
+            <span>Upgrade</span>
+          </Link>
+        )}
 
         {/* Theme Toggle */}
         <ThemeToggle />
@@ -106,7 +118,7 @@ export default function TopHeader({ onMenuClick }: TopHeaderProps) {
                 {displayName}
               </p>
               <p className="text-[10px] text-slate-500 dark:text-slate-400">
-                Career Workspace
+                {isPro ? "Pro Career Pass" : "Career Workspace"}
               </p>
             </div>
             <ChevronDown className="w-3.5 h-3.5 text-slate-400 dark:text-slate-500 hidden sm:block" />

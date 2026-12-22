@@ -371,18 +371,22 @@ export default function PublicNav() {
                     </div>
                   </Link>
 
-                  <div className="flex items-start gap-3 p-2.5 rounded-xl">
+                  <Link
+                    href="/pricing"
+                    onClick={() => setActiveDropdown(null)}
+                    className="flex items-start gap-3 p-2.5 rounded-xl hover:bg-slate-50 dark:hover:bg-slate-800 transition-colors"
+                  >
                     <div className="w-8 h-8 rounded-lg bg-blue-50 dark:bg-blue-950/60 text-blue-600 dark:text-blue-400 flex items-center justify-center flex-shrink-0">
                       <Crown className="w-4 h-4" />
                     </div>
                     <div>
                       <div className="flex items-center justify-between gap-1">
                         <h4 className="text-xs font-bold text-slate-900 dark:text-white">Pro Career Pass</h4>
-                        <span className="text-[10px] px-1.5 py-0.5 rounded-full bg-slate-100 dark:bg-slate-800 text-slate-500 font-medium">Soon</span>
+                        <span className="text-[10px] px-1.5 py-0.5 rounded-full bg-indigo-50 dark:bg-indigo-950/80 text-indigo-600 dark:text-indigo-300 font-bold">₹299/mo</span>
                       </div>
                       <p className="text-[11px] text-slate-500 dark:text-slate-400">Unlimited AI mock sessions & coaching</p>
                     </div>
-                  </div>
+                  </Link>
 
                   <div className="flex items-start gap-3 p-2.5 rounded-xl">
                     <div className="w-8 h-8 rounded-lg bg-indigo-50 dark:bg-indigo-950/60 text-indigo-600 dark:text-indigo-400 flex items-center justify-center flex-shrink-0">
@@ -474,13 +478,13 @@ export default function PublicNav() {
             >
               Interview Trainer
             </Link>
-            <a
-              href="#pricing"
+            <Link
+              href="/pricing"
               onClick={() => setMobileMenuOpen(false)}
               className="block px-3 py-2 text-sm font-semibold text-slate-800 dark:text-slate-200 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800"
             >
               Pricing
-            </a>
+            </Link>
           </div>
 
           <div className="pt-4 border-t border-slate-200 dark:border-slate-800 space-y-2">

@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { verifyAuth } from "@/lib/verifyAuth";
 import { callUnifiedLlm, hasAnyLlmProviderConfigured } from "@/lib/llmClient";
 import { checkEndpointRateLimit, rateLimitExceededResponse } from "@/lib/apiRateLimit";
+import { checkAndConsumePlanQuota, planLimitExceededResponse } from "@/lib/entitlements";
 import { ATS_EXPERT_PERSONA, HALLUCINATION_GUARDRAIL, OUTPUT_FORMAT_PLAIN, AI_JD_REFINE_MODEL_PARAMS } from "@/lib/promptTemplates";
 
 export async function POST(req: Request) {
@@ -16,6 +17,11 @@ export async function POST(req: Request) {
     const rate = checkEndpointRateLimit(uid, "jd_refine", 20);
     if (!rate.allowed) {
         return rateLimitExceededResponse(rate.retryAfterSeconds);
+    }
+
+    const quota = await checkAndConsumePlanQuota(uid, "ai_combined");
+    if (!quota.allowed) {
+        return planLimitExceededResponse(quota);
     }
 
     if (!hasAnyLlmProviderConfigured()) {

@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { verifyAuthOrInternalJwt } from "@/lib/verifyInternalJwt";
 import { callUnifiedLlm, hasAnyLlmProviderConfigured } from "@/lib/llmClient";
 import { checkEndpointRateLimit, rateLimitExceededResponse } from "@/lib/apiRateLimit";
+import { checkAndConsumePlanQuota, planLimitExceededResponse } from "@/lib/entitlements";
 import { HALLUCINATION_GUARDRAIL, OUTPUT_FORMAT_PLAIN } from "@/lib/promptTemplates";
 
 export async function POST(req: Request) {
@@ -17,6 +18,13 @@ export async function POST(req: Request) {
     const rate = checkEndpointRateLimit(uid, "cover_letter", 20);
     if (!rate.allowed) {
         return rateLimitExceededResponse(rate.retryAfterSeconds);
+    }
+
+    if (!req.headers.get("x-internal-auth")) {
+        const quota = await checkAndConsumePlanQuota(uid, "ai_combined");
+        if (!quota.allowed) {
+            return planLimitExceededResponse(quota);
+        }
     }
 
     if (!hasAnyLlmProviderConfigured()) {

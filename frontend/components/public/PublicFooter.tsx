@@ -198,9 +198,9 @@ export default function PublicFooter() {
                 </a>
               </li>
               <li>
-                <a href="#pricing" className="hover:text-white transition-colors">
+                <Link href="/pricing" className="hover:text-white transition-colors">
                   Pricing
-                </a>
+                </Link>
               </li>
               <li>
                 <a href="#features" className="hover:text-white transition-colors">

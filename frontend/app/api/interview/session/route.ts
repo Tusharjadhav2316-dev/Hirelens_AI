@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { verifyAuth } from "@/lib/verifyAuth";
 import { checkEndpointRateLimit, rateLimitExceededResponse } from "@/lib/apiRateLimit";
+import { checkAndConsumePlanQuota, planLimitExceededResponse } from "@/lib/entitlements";
 import {
   containsForbiddenMedia,
   createFirestoreSessionStore,
@@ -68,6 +69,31 @@ export async function POST(req: NextRequest) {
       return rateLimitExceededResponse(rate.retryAfterSeconds);
     }
     const body = await req.json();
+
+    const requestedMode = String(
+      body?.interviewMode ||
+      body?.interview_mode ||
+      body?.mode ||
+      body?.interviewType ||
+      body?.interview_type ||
+      ""
+    ).toLowerCase();
+
+    if (
+      requestedMode === "company_specific" ||
+      requestedMode === "custom" ||
+      requestedMode === "role_specific"
+    ) {
+      const modeQuota = await checkAndConsumePlanQuota(uid, "interview_company");
+      if (!modeQuota.allowed) {
+        return planLimitExceededResponse(modeQuota);
+      }
+    }
+
+    const sessionQuota = await checkAndConsumePlanQuota(uid, "interview_session");
+    if (!sessionQuota.allowed) {
+      return planLimitExceededResponse(sessionQuota);
+    }
 
     const res = await executeCreateSession(uid, body, { store, python });
     return NextResponse.json(res.body, { status: res.status });

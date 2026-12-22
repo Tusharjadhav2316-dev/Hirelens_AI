@@ -8,10 +8,7 @@ import {
   FileText, 
   Target, 
   Briefcase, 
-  PenTool, 
-  Mic, 
-  CreditCard,
-  Crown
+  Mic
 } from "lucide-react";
 import { ThemeToggle } from "@/components/ThemeToggle";
 import { cn } from "@/lib/utils";
@@ -140,7 +137,7 @@ export default function AuthHeader({
 
           {/* Pricing */}
           <Link
-            href="/#pricing"
+            href="/pricing"
             className="px-3 py-1.5 rounded-lg hover:text-slate-900 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800/60 transition-colors"
           >
             Pricing

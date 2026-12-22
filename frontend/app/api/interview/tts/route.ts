@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { verifyAuth } from "@/lib/verifyAuth";
+import { checkAndConsumePlanQuota, planLimitExceededResponse } from "@/lib/entitlements";
 import { getSpeechProvider } from "@/lib/speech/SpeechProviderAdapter";
 
 export const runtime = "nodejs";
@@ -8,13 +9,21 @@ const MAX_TTS_TEXT_LENGTH = 2000; // Character ceiling to prevent runaway TTS co
 
 export async function POST(req: Request) {
     // 1. Mandatory Authentication Check
+    let uid = "";
     try {
-        await verifyAuth(req);
-    } catch (authErr: any) {
+        const decoded = await verifyAuth(req);
+        uid = decoded.uid;
+    } catch (authErr: unknown) {
+        const msg = authErr instanceof Error ? authErr.message : "Invalid or missing token";
         return NextResponse.json(
-            { error: "Authentication required", message: authErr?.message || "Invalid or missing token" },
+            { error: "Authentication required", message: msg },
             { status: 401 }
         );
+    }
+
+    const voiceQuota = await checkAndConsumePlanQuota(uid, "interview_voice");
+    if (!voiceQuota.allowed) {
+        return planLimitExceededResponse(voiceQuota);
     }
 
     try {
@@ -57,8 +66,9 @@ export async function POST(req: Request) {
             textLength: text.length,
         });
 
-    } catch (error: any) {
-        if (error?.code === "NOT_CONFIGURED") {
+    } catch (error: unknown) {
+        const err = error as { code?: string; message?: string };
+        if (err?.code === "NOT_CONFIGURED") {
             return NextResponse.json(
                 {
                     error: "Speech synthesis provider is not configured.",
@@ -70,7 +80,7 @@ export async function POST(req: Request) {
         }
 
         // Sanitize error to prevent secret leakage
-        console.error("[TTS Route Error]", error?.message || error);
+        console.error("[TTS Route Error]", err?.message || error);
         return NextResponse.json(
             {
                 error: "Failed to synthesize speech. Please continue with text captions.",

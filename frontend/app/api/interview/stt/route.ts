@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { verifyAuth } from "@/lib/verifyAuth";
+import { checkAndConsumePlanQuota, planLimitExceededResponse } from "@/lib/entitlements";
 import { getSpeechProvider } from "@/lib/speech/SpeechProviderAdapter";
 
 export const runtime = "nodejs";
@@ -8,13 +9,21 @@ const MAX_AUDIO_BYTES = 15 * 1024 * 1024; // 15 MB hard payload size ceiling
 
 export async function POST(req: Request) {
     // 1. Mandatory Authentication Check
+    let uid = "";
     try {
-        await verifyAuth(req);
-    } catch (authErr: any) {
+        const decoded = await verifyAuth(req);
+        uid = decoded.uid;
+    } catch (authErr: unknown) {
+        const msg = authErr instanceof Error ? authErr.message : "Invalid or missing token";
         return NextResponse.json(
-            { error: "Authentication required", message: authErr?.message || "Invalid or missing token" },
+            { error: "Authentication required", message: msg },
             { status: 401 }
         );
+    }
+
+    const voiceQuota = await checkAndConsumePlanQuota(uid, "interview_voice");
+    if (!voiceQuota.allowed) {
+        return planLimitExceededResponse(voiceQuota);
     }
 
     try {
@@ -64,8 +73,9 @@ export async function POST(req: Request) {
             durationSeconds: clientDuration, // Informational metadata only
         });
 
-    } catch (error: any) {
-        if (error?.code === "NOT_CONFIGURED") {
+    } catch (error: unknown) {
+        const err = error as { code?: string; message?: string };
+        if (err?.code === "NOT_CONFIGURED") {
             return NextResponse.json(
                 {
                     error: "Speech provider is not configured. Please type your response.",
@@ -78,7 +88,7 @@ export async function POST(req: Request) {
 
         console.error("[STT Route Error]", error);
         return NextResponse.json(
-            { error: error?.message || "Failed to transcribe audio" },
+            { error: err?.message || "Failed to transcribe audio" },
             { status: 500 }
         );
     }

@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState, useEffect, useMemo } from "react";
+import React, { useState, useEffect, useMemo, useCallback } from "react";
 import { useAuth } from "@/contexts/AuthContext";
 import {
   getUserProfile,
@@ -10,10 +10,16 @@ import {
   UserProfile,
 } from "@/lib/profileService";
 import { getRecentHistory } from "@/lib/historyService";
+import {
+  cancelProSubscription,
+  fetchSubscriptionStatus,
+  type SubscriptionStatusResponse,
+} from "@/lib/razorpayClient";
+import PricingCards from "@/components/billing/PricingCards";
 import { useTheme } from "@/components/ThemeProvider";
 import { toast } from "sonner";
 import { useRouter } from "next/navigation";
-import { Loader2, Moon, Sun, AlertTriangle, Trash2, Shield, Bell, CreditCard } from "lucide-react";
+import { Loader2, Moon, Sun, AlertTriangle, Trash2, Shield, Bell, CreditCard, Crown } from "lucide-react";
 
 import ProfileSettingsHeader from "@/components/profile-settings/ProfileSettingsHeader";
 import SettingsNavTabs, { SettingsTabId } from "@/components/profile-settings/SettingsNavTabs";
@@ -54,6 +60,59 @@ export default function SettingsPage() {
   const [isSaving, setIsSaving] = useState(false);
   const [isUploadingAvatar, setIsUploadingAvatar] = useState(false);
   const [isDeletingAccount, setIsDeletingAccount] = useState(false);
+  const [subscriptionStatus, setSubscriptionStatus] = useState<SubscriptionStatusResponse | null>(null);
+  const [isLoadingSubscription, setIsLoadingSubscription] = useState(false);
+  const [isCancellingSub, setIsCancellingSub] = useState(false);
+
+  const loadSubscription = useCallback(async () => {
+    if (!user) return;
+    setIsLoadingSubscription(true);
+    try {
+      const token = await user.getIdToken();
+      const status = await fetchSubscriptionStatus(token);
+      setSubscriptionStatus(status);
+    } catch {
+      // Keep graceful free fallback
+    } finally {
+      setIsLoadingSubscription(false);
+    }
+  }, [user]);
+
+  useEffect(() => {
+    if (typeof window !== "undefined") {
+      const tab = new URLSearchParams(window.location.search).get("tab");
+      if (
+        tab === "personal-info" ||
+        tab === "account-security" ||
+        tab === "preferences" ||
+        tab === "notifications" ||
+        tab === "subscription"
+      ) {
+        setActiveTab(tab);
+      }
+    }
+  }, []);
+
+  useEffect(() => {
+    if (user?.uid) {
+      loadSubscription();
+    }
+  }, [user, loadSubscription]);
+
+  const handleCancelSubscription = async () => {
+    if (!user) return;
+    setIsCancellingSub(true);
+    try {
+      const token = await user.getIdToken();
+      const res = await cancelProSubscription(token);
+      toast.success(res.message);
+      await loadSubscription();
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Failed to cancel subscription.");
+    } finally {
+      setIsCancellingSub(false);
+    }
+  };
 
   // Check linked OAuth provider label
   const linkedProviderLabel = useMemo(() => {
@@ -377,18 +436,130 @@ export default function SettingsPage() {
 
       {/* Subscription Tab */}
       {activeTab === "subscription" && (
-        <div className="max-w-3xl animate-in fade-in duration-200">
-          <div className="p-8 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 shadow-xs text-center space-y-3">
-            <div className="w-12 h-12 rounded-2xl bg-emerald-50 dark:bg-emerald-950/60 text-emerald-600 dark:text-emerald-400 flex items-center justify-center mx-auto">
-              <CreditCard className="w-6 h-6" />
+        <div className="space-y-6 animate-in fade-in duration-200">
+          {/* Active Subscription & Quota Summary */}
+          <div className="p-6 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 shadow-xs space-y-5">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+              <div className="flex items-center gap-3">
+                <div className="w-11 h-11 rounded-2xl bg-indigo-50 dark:bg-indigo-950/60 text-indigo-600 dark:text-indigo-400 flex items-center justify-center shrink-0">
+                  {subscriptionStatus?.entitlement.plan === "pro" ? (
+                    <Crown className="w-5 h-5" />
+                  ) : (
+                    <CreditCard className="w-5 h-5" />
+                  )}
+                </div>
+                <div>
+                  <div className="flex items-center gap-2">
+                    <h3 className="text-base font-bold text-slate-900 dark:text-white">
+                      {subscriptionStatus?.entitlement.plan === "pro"
+                        ? "HireLens Pro Career Pass"
+                        : "HireLens Free Tier"}
+                    </h3>
+                    <span
+                      className={`px-2.5 py-0.5 rounded-full text-[11px] font-bold ${
+                        subscriptionStatus?.entitlement.plan === "pro"
+                          ? "bg-emerald-100 dark:bg-emerald-950 text-emerald-700 dark:text-emerald-300"
+                          : "bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300"
+                      }`}
+                    >
+                      {subscriptionStatus?.entitlement.plan === "pro" ? "Active" : "Free"}
+                    </span>
+                  </div>
+                  <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+                    {subscriptionStatus?.entitlement.plan === "pro" &&
+                    subscriptionStatus.entitlement.currentPeriodEnd
+                      ? `${
+                          subscriptionStatus.entitlement.cancelAtPeriodEnd
+                            ? "Access valid until"
+                            : "Renews on"
+                        } ${new Date(
+                          subscriptionStatus.entitlement.currentPeriodEnd
+                        ).toLocaleDateString("en-IN", {
+                          day: "numeric",
+                          month: "short",
+                          year: "numeric",
+                        })}`
+                      : "Upgrade with Razorpay (UPI, Cards, Netbanking) to unlock higher daily limits & voice interviews."}
+                  </p>
+                </div>
+              </div>
+
+              {subscriptionStatus?.entitlement.plan === "pro" &&
+                subscriptionStatus.entitlement.billingMode === "subscription" &&
+                !subscriptionStatus.entitlement.cancelAtPeriodEnd && (
+                  <button
+                    type="button"
+                    disabled={isCancellingSub}
+                    onClick={handleCancelSubscription}
+                    className="px-4 py-2 rounded-xl border border-slate-200 dark:border-slate-700 text-xs font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800 transition cursor-pointer"
+                  >
+                    {isCancellingSub ? "Cancelling..." : "Cancel Auto-Renewal"}
+                  </button>
+                )}
             </div>
-            <h3 className="text-base font-bold text-slate-900 dark:text-white">
-              HireLens Pro Subscription
-            </h3>
-            <p className="text-xs text-slate-500 dark:text-slate-400 max-w-sm mx-auto">
-              You are currently on the HireLens Free Tier. Pro plan management with unlimited ATS score scans and mock interview voice training will be available soon.
-            </p>
+
+            {isLoadingSubscription ? (
+              <div className="flex items-center gap-2 text-xs text-slate-500 py-2">
+                <Loader2 className="w-4 h-4 animate-spin text-indigo-500" />
+                <span>Checking current quotas...</span>
+              </div>
+            ) : (
+              subscriptionStatus?.entitlement && (
+                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 pt-2 border-t border-slate-100 dark:border-slate-800">
+                  {[
+                    {
+                      label: "AI Agent (Daily)",
+                      used: subscriptionStatus.entitlement.usage.agent,
+                      limit: subscriptionStatus.entitlement.quotas.agentDaily,
+                    },
+                    {
+                      label: "Job Searches (Daily)",
+                      used: subscriptionStatus.entitlement.usage.jobSearch,
+                      limit: subscriptionStatus.entitlement.quotas.jobSearchDaily,
+                    },
+                    {
+                      label: "AI Rewrites / Coach",
+                      used: subscriptionStatus.entitlement.usage.aiCombined,
+                      limit: subscriptionStatus.entitlement.quotas.aiCombinedDaily,
+                    },
+                    {
+                      label: "Interviews (Weekly)",
+                      used: subscriptionStatus.entitlement.usage.interviewSession,
+                      limit: subscriptionStatus.entitlement.quotas.interviewWeekly,
+                    },
+                  ].map((item) => (
+                    <div
+                      key={item.label}
+                      className="p-3 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200/80 dark:border-slate-700/80 space-y-1.5"
+                    >
+                      <div className="flex items-center justify-between text-[11px]">
+                        <span className="font-semibold text-slate-600 dark:text-slate-300">
+                          {item.label}
+                        </span>
+                        <span className="font-mono font-bold text-slate-900 dark:text-white">
+                          {item.used}/{item.limit}
+                        </span>
+                      </div>
+                      <div className="w-full h-1.5 rounded-full bg-slate-200 dark:bg-slate-700 overflow-hidden">
+                        <div
+                          className="h-full rounded-full bg-indigo-600 dark:bg-indigo-400"
+                          style={{
+                            width: `${Math.min(100, Math.round((item.used / Math.max(1, item.limit)) * 100))}%`,
+                          }}
+                        />
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              )
+            )}
           </div>
+
+          <PricingCards
+            entitlement={subscriptionStatus?.entitlement}
+            razorpayConfigured={subscriptionStatus?.razorpayConfigured ?? true}
+            onUpgradeSuccess={loadSubscription}
+          />
         </div>
       )}
     </div>

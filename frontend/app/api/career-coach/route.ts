@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { verifyAuth } from "@/lib/verifyAuth";
 import { hasAnyLlmProviderConfigured, streamUnifiedLlm, LlmChatMessage } from "@/lib/llmClient";
 import { checkEndpointRateLimit, rateLimitExceededResponse } from "@/lib/apiRateLimit";
+import { checkAndConsumePlanQuota, planLimitExceededResponse } from "@/lib/entitlements";
 import { CAREER_COACH_SYSTEM_PROMPT, CAREER_COACH_MODEL_PARAMS } from "@/lib/promptTemplates";
 import { ChatMessage, trimConversationHistory, buildJDContextBlock } from "@/lib/careerCoachService";
 
@@ -21,6 +22,11 @@ export async function POST(req: Request) {
     const rate = checkEndpointRateLimit(uid, "career_coach", 25);
     if (!rate.allowed) {
         return rateLimitExceededResponse(rate.retryAfterSeconds);
+    }
+
+    const quota = await checkAndConsumePlanQuota(uid, "ai_combined");
+    if (!quota.allowed) {
+        return planLimitExceededResponse(quota);
     }
 
     // 2. Check configured LLM providers

@@ -6,6 +6,7 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { verifyAuth } from "@/lib/verifyAuth";
+import { getUserEntitlement } from "@/lib/entitlements";
 import {
   checkAndIncrementJobSearchUsage,
   searchMultiProviderJobs,
@@ -52,15 +53,29 @@ export async function POST(req: Request) {
     );
   }
 
-  // 2. Per-User Daily & Burst Rate Limiting
-  const rateCheck = await checkAndIncrementJobSearchUsage(decodedUser.uid);
+  // 2. Tier-aware Per-User Daily & Burst Rate Limiting (Free: 3/day, Pro: 50/day)
+  const entitlement = await getUserEntitlement(decodedUser.uid);
+  const rateCheck = await checkAndIncrementJobSearchUsage(decodedUser.uid, {
+    dailyLimit: entitlement.quotas.jobSearchDaily,
+  });
   if (!rateCheck.allowed) {
+    if (rateCheck.reason === "DAILY_LIMIT_REACHED") {
+      return NextResponse.json(
+        {
+          error: `Daily job search limit reached (${rateCheck.dailyLimit}/day on ${entitlement.plan === "free" ? "Free Tier" : "Pro"}). Upgrade to HireLens Pro Career Pass for 50 live searches/day.`,
+          code: "PLAN_LIMIT_REACHED",
+          plan: entitlement.plan,
+          scope: "job_search",
+          used: rateCheck.dailyCount,
+          limit: rateCheck.dailyLimit,
+          upgradeUrl: "/pricing",
+        },
+        { status: 402 }
+      );
+    }
     return NextResponse.json(
       {
-        error:
-          rateCheck.reason === "DAILY_LIMIT_REACHED"
-            ? `Daily job search limit reached (${rateCheck.dailyLimit}/day). Please try again tomorrow.`
-            : "Too many job searches in a short period. Please wait a moment and try again.",
+        error: "Too many job searches in a short period. Please wait a moment and try again.",
         code: rateCheck.reason,
         retryAfterSeconds: rateCheck.retryAfterSeconds ?? 60,
       },

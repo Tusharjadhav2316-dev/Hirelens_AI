@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { verifyAuthOrInternalJwt } from "@/lib/verifyInternalJwt";
 import { callUnifiedLlm, hasAnyLlmProviderConfigured } from "@/lib/llmClient";
 import { checkEndpointRateLimit, rateLimitExceededResponse } from "@/lib/apiRateLimit";
+import { checkAndConsumePlanQuota, planLimitExceededResponse } from "@/lib/entitlements";
 import {
     RESUME_OPTIMIZER_PERSONA,
     HALLUCINATION_GUARDRAIL,
@@ -24,6 +25,13 @@ export async function POST(req: Request) {
     const rate = checkEndpointRateLimit(uid, "ai_improve", 20);
     if (!rate.allowed) {
         return rateLimitExceededResponse(rate.retryAfterSeconds);
+    }
+
+    if (!req.headers.get("x-internal-auth")) {
+        const quota = await checkAndConsumePlanQuota(uid, "ai_combined");
+        if (!quota.allowed) {
+            return planLimitExceededResponse(quota);
+        }
     }
 
     if (!hasAnyLlmProviderConfigured()) {
