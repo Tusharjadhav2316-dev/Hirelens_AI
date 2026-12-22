@@ -164,13 +164,12 @@ export async function sendOtpEmail({
   `;
 
   if (!transporter) {
-    console.warn(
-      `[EmailService] SMTP credentials not configured (SMTP_HOST, SMTP_USER, SMTP_PASS). In development mode, OTP is logged securely on server: ${otp} for ${to}`
+    console.error(
+      "[EmailService] SMTP credentials not configured (SMTP_HOST, SMTP_USER, SMTP_PASS). Cannot deliver OTP email."
     );
-    // In dev environment when SMTP is unconfigured, return success with notice
     return {
-      success: true,
-      messageId: `dev-simulated-${Date.now()}`,
+      success: false,
+      error: "SMTP credentials are not configured.",
     };
   }
 
@@ -187,11 +186,12 @@ export async function sendOtpEmail({
       success: true,
       messageId: info.messageId,
     };
-  } catch (err: any) {
+  } catch (err: unknown) {
+    const message = err instanceof Error ? err.message : "Failed to send email";
     console.error("[EmailService] Error sending OTP email:", err);
     return {
       success: false,
-      error: err?.message || "Failed to send email",
+      error: message,
     };
   }
 }

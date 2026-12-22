@@ -13,7 +13,7 @@ import { getRecentHistory } from "@/lib/historyService";
 import { useTheme } from "@/components/ThemeProvider";
 import { toast } from "sonner";
 import { useRouter } from "next/navigation";
-import { Loader2, Moon, Sun, AlertTriangle, Trash2, Shield, Bell, CreditCard, Sparkles } from "lucide-react";
+import { Loader2, Moon, Sun, AlertTriangle, Trash2, Shield, Bell, CreditCard } from "lucide-react";
 
 import ProfileSettingsHeader from "@/components/profile-settings/ProfileSettingsHeader";
 import SettingsNavTabs, { SettingsTabId } from "@/components/profile-settings/SettingsNavTabs";
@@ -27,7 +27,7 @@ import { SAMPLE_RESUME_VERSIONS } from "@/components/resume-history/sampleResume
 export default function SettingsPage() {
   const { user } = useAuth();
   const router = useRouter();
-  const { theme, toggleTheme } = useTheme();
+  const { theme, setTheme } = useTheme();
 
   const [activeTab, setActiveTab] = useState<SettingsTabId>("personal-info");
   const [profile, setProfile] = useState<UserProfile>({
@@ -44,7 +44,7 @@ export default function SettingsPage() {
     githubUrl: "",
     skills: ["React", "TypeScript", "Next.js"],
     defaultTemplate: "professional",
-    themePreference: "system",
+    themePreference: "light",
     avatarUrl: "",
   });
 
@@ -55,12 +55,16 @@ export default function SettingsPage() {
   const [isUploadingAvatar, setIsUploadingAvatar] = useState(false);
   const [isDeletingAccount, setIsDeletingAccount] = useState(false);
 
-  // Check if sign-in provider is Google
-  const isGoogleLinked = useMemo(() => {
-    return Boolean(
-      user?.providerData?.some((p) => p.providerId === "google.com")
-    );
+  // Check linked OAuth provider label
+  const linkedProviderLabel = useMemo(() => {
+    const providerIds = user?.providerData?.map((p) => p.providerId) || [];
+    if (providerIds.includes("google.com")) return "Linked with Google";
+    if (providerIds.includes("github.com")) return "Linked with GitHub";
+    return null;
   }, [user]);
+  const isGoogleLinked = Boolean(
+    user?.providerData?.some((p) => p.providerId === "google.com")
+  );
 
   // Load User Profile and Resumes
   useEffect(() => {
@@ -90,7 +94,7 @@ export default function SettingsPage() {
             skills: fetched.skills || ["React", "TypeScript", "Next.js"],
             defaultResumeId: fetched.defaultResumeId || "",
             defaultTemplate: fetched.defaultTemplate || "professional",
-            themePreference: fetched.themePreference || "system",
+            themePreference: fetched.themePreference || "light",
             avatarUrl: fetched.avatarUrl || user.photoURL || "",
           };
           setProfile(merged);
@@ -105,11 +109,11 @@ export default function SettingsPage() {
             id: act.id,
             title: act.title,
             roleTitle: act.metadata?.jobTitle || "Resume Draft",
-            template: (act.structuredData?.template as any) || "modern",
+            template: (act.structuredData?.template as ResumeVersionItem["template"]) || "modern",
             atsScore: act.metadata?.score || 85,
             isAtsOptimized: (act.metadata?.score || 85) >= 80,
             isStarred: false,
-            skills: act.structuredData?.skills?.map((s: any) => typeof s === "string" ? s : s.name) || ["React", "TypeScript"],
+            skills: act.structuredData?.skills?.map((s: string | { name?: string }) => typeof s === "string" ? s : (s.name || "")) .filter(Boolean) || ["React", "TypeScript"],
             updatedAt: "Recently",
             createdAt: "Recently",
             viewsCount: 12,
@@ -247,6 +251,7 @@ export default function SettingsPage() {
               isSaving={isSaving}
               isUploadingAvatar={isUploadingAvatar}
               isGoogleLinked={isGoogleLinked}
+              linkedProviderLabel={linkedProviderLabel}
               hasUnsavedChanges={hasUnsavedChanges}
             />
           </div>
@@ -280,7 +285,7 @@ export default function SettingsPage() {
             <p className="text-xs sm:text-sm text-slate-500 dark:text-slate-400">
               Your account is authenticated via Firebase. Passwords and identity provider tokens are secured using industry-standard encryption.
             </p>
-            <div className="p-4 rounded-xl bg-slate-50 dark:bg-slate-850 border border-slate-200/80 dark:border-slate-800 text-xs text-slate-600 dark:text-slate-300">
+            <div className="p-4 rounded-xl bg-slate-50 dark:bg-slate-800/70 border border-slate-200/80 dark:border-slate-800 text-xs text-slate-600 dark:text-slate-300">
               <p className="font-semibold">Registered Email:</p>
               <p className="font-mono mt-0.5 text-slate-900 dark:text-white">{user?.email || "Not signed in"}</p>
             </div>
@@ -327,22 +332,22 @@ export default function SettingsPage() {
               <div className="grid grid-cols-2 gap-3 max-w-sm">
                 <button
                   type="button"
-                  onClick={toggleTheme}
+                  onClick={() => setTheme("light")}
                   className={`flex items-center justify-center gap-2 p-3 rounded-xl border text-xs font-semibold transition cursor-pointer ${
                     theme === "light"
                       ? "bg-violet-50 text-violet-700 border-violet-300"
-                      : "bg-slate-50 dark:bg-slate-850 text-slate-600 dark:text-slate-300 border-slate-200 dark:border-slate-800"
+                      : "bg-slate-50 dark:bg-slate-800/70 text-slate-600 dark:text-slate-300 border-slate-200 dark:border-slate-800"
                   }`}
                 >
                   <Sun className="w-4 h-4" /> Light
                 </button>
                 <button
                   type="button"
-                  onClick={toggleTheme}
+                  onClick={() => setTheme("dark")}
                   className={`flex items-center justify-center gap-2 p-3 rounded-xl border text-xs font-semibold transition cursor-pointer ${
                     theme === "dark"
                       ? "bg-violet-950/60 text-violet-300 border-violet-700"
-                      : "bg-slate-50 dark:bg-slate-850 text-slate-600 dark:text-slate-300 border-slate-200 dark:border-slate-800"
+                      : "bg-slate-50 dark:bg-slate-800/70 text-slate-600 dark:text-slate-300 border-slate-200 dark:border-slate-800"
                   }`}
                 >
                   <Moon className="w-4 h-4" /> Dark

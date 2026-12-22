@@ -1,50 +1,58 @@
 "use client";
 
-import { createContext, useContext, useEffect, useState } from "react";
+import { createContext, useCallback, useContext, useEffect, useState } from "react";
 
 type Theme = "dark" | "light";
 
 interface ThemeContextType {
     theme: Theme;
+    setTheme: (nextTheme: Theme) => void;
     toggleTheme: () => void;
 }
 
 const ThemeContext = createContext<ThemeContextType | undefined>(undefined);
 
-export function ThemeProvider({ children }: { children: React.ReactNode }) {
-    const [theme, setTheme] = useState<Theme>("dark");
+function applyDocumentTheme(nextTheme: Theme) {
+    const root = document.documentElement;
+    if (nextTheme === "dark") {
+        root.classList.add("dark");
+    } else {
+        root.classList.remove("dark");
+    }
+}
 
+export function ThemeProvider({ children }: { children: React.ReactNode }) {
+    const [theme, setThemeState] = useState<Theme>("light");
+
+    // On mount, restore explicit dark preference only; default to light theme
     useEffect(() => {
-        const storedTheme = localStorage.getItem("theme") as Theme | null;
-        if (storedTheme === "light" || storedTheme === "dark") {
-            // eslint-disable-next-line
-            setTheme(storedTheme);
-        } else {
-            // Default to dark if not defined
-            // eslint-disable-next-line
-            setTheme("dark");
+        const storedTheme = localStorage.getItem("theme");
+        const resolvedTheme: Theme = storedTheme === "dark" ? "dark" : "light";
+        applyDocumentTheme(resolvedTheme);
+        // eslint-disable-next-line react-hooks/set-state-in-effect
+        setThemeState(resolvedTheme);
+        if (storedTheme !== "dark" && storedTheme !== "light") {
+            localStorage.setItem("theme", "light");
         }
     }, []);
 
-    // Apply theme changes to the document and persist
-    useEffect(() => {
-        const root = document.documentElement;
+    const setTheme = useCallback((nextTheme: Theme) => {
+        applyDocumentTheme(nextTheme);
+        localStorage.setItem("theme", nextTheme);
+        setThemeState(nextTheme);
+    }, []);
 
-        if (theme === "dark") {
-            root.classList.add("dark");
-        } else {
-            root.classList.remove("dark");
-        }
-
-        localStorage.setItem("theme", theme);
-    }, [theme]);
-
-    const toggleTheme = () => {
-        setTheme((prevTheme) => (prevTheme === "dark" ? "light" : "dark"));
-    };
+    const toggleTheme = useCallback(() => {
+        setThemeState((prevTheme) => {
+            const nextTheme: Theme = prevTheme === "dark" ? "light" : "dark";
+            applyDocumentTheme(nextTheme);
+            localStorage.setItem("theme", nextTheme);
+            return nextTheme;
+        });
+    }, []);
 
     return (
-        <ThemeContext.Provider value={{ theme, toggleTheme }}>
+        <ThemeContext.Provider value={{ theme, setTheme, toggleTheme }}>
             {children}
         </ThemeContext.Provider>
     );

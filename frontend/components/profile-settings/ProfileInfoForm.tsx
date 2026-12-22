@@ -12,7 +12,6 @@ import {
   Lock,
   Save,
   Loader2,
-  Check,
   Globe,
 } from "lucide-react";
 import { UserProfile } from "@/lib/profileService";
@@ -25,6 +24,7 @@ interface ProfileInfoFormProps {
   isSaving: boolean;
   isUploadingAvatar: boolean;
   isGoogleLinked: boolean;
+  linkedProviderLabel?: string | null;
   hasUnsavedChanges: boolean;
 }
 
@@ -36,6 +36,7 @@ export default function ProfileInfoForm({
   isSaving,
   isUploadingAvatar,
   isGoogleLinked,
+  linkedProviderLabel,
   hasUnsavedChanges,
 }: ProfileInfoFormProps) {
   const fileInputRef = useRef<HTMLInputElement | null>(null);
@@ -80,7 +81,7 @@ export default function ProfileInfoForm({
 
       <div className="p-5 sm:p-7 space-y-7">
         {/* 1. Avatar Upload Section */}
-        <div className="flex flex-col sm:flex-row items-center gap-5 p-4 rounded-2xl bg-slate-50 dark:bg-slate-850/60 border border-slate-200/80 dark:border-slate-800">
+        <div className="flex flex-col sm:flex-row items-center gap-5 p-4 rounded-2xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200/80 dark:border-slate-700/80">
           <div className="relative group flex-shrink-0">
             <div className="relative w-24 h-24 sm:w-28 sm:h-28 rounded-full border-3 border-white dark:border-slate-800 shadow-md overflow-hidden bg-slate-100 dark:bg-slate-800 flex items-center justify-center">
               {profile.avatarUrl ? (
@@ -133,7 +134,7 @@ export default function ProfileInfoForm({
                 type="button"
                 onClick={() => fileInputRef.current?.click()}
                 disabled={isUploadingAvatar}
-                className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl text-xs font-semibold bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-750 text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-slate-700 shadow-2xs transition cursor-pointer"
+                className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl text-xs font-semibold bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-slate-700 shadow-2xs transition cursor-pointer"
               >
                 <Camera className="w-3.5 h-3.5 text-violet-500" />
                 <span>{isUploadingAvatar ? "Uploading..." : "Change Photo"}</span>
@@ -178,9 +179,9 @@ export default function ProfileInfoForm({
                 <Mail className="w-3.5 h-3.5 text-slate-400" />
                 <span>Email Address</span>
               </label>
-              {isGoogleLinked && (
+              {(linkedProviderLabel || isGoogleLinked) && (
                 <span className="text-[10px] font-semibold text-blue-600 dark:text-blue-400 flex items-center gap-1">
-                  <Lock className="w-2.5 h-2.5" /> Linked with Google
+                  <Lock className="w-2.5 h-2.5" /> {linkedProviderLabel || "Linked with Google"}
                 </span>
               )}
             </div>
@@ -189,7 +190,7 @@ export default function ProfileInfoForm({
                 type="email"
                 value={profile.email || ""}
                 disabled
-                className="w-full px-3.5 py-2.5 rounded-xl bg-slate-100 dark:bg-slate-850 border border-slate-200/80 dark:border-slate-800 text-xs sm:text-sm text-slate-500 dark:text-slate-400 cursor-not-allowed"
+                className="w-full px-3.5 py-2.5 rounded-xl bg-slate-100 dark:bg-slate-800/80 border border-slate-200/80 dark:border-slate-700 text-xs sm:text-sm text-slate-500 dark:text-slate-300 cursor-not-allowed"
               />
               <Lock className="w-3.5 h-3.5 text-slate-400 absolute right-3 top-1/2 -translate-y-1/2" />
             </div>
@@ -380,7 +381,7 @@ export default function ProfileInfoForm({
       </div>
 
       {/* Card Footer: Save Button */}
-      <div className="p-4 sm:p-6 bg-slate-50 dark:bg-slate-850/60 border-t border-slate-100 dark:border-slate-800 flex items-center justify-between">
+      <div className="p-4 sm:p-6 bg-slate-50 dark:bg-slate-800/60 border-t border-slate-100 dark:border-slate-800 flex items-center justify-between">
         <span className="text-xs text-slate-400 dark:text-slate-500 hidden sm:inline">
           Last updated recently
         </span>

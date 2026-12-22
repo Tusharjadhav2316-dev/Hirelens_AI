@@ -19,7 +19,7 @@ export interface UserProfile {
     defaultTemplate?: string;
     themePreference?: "light" | "dark" | "system";
     avatarUrl?: string;
-    updatedAt?: any;
+    updatedAt?: unknown;
 }
 
 /**
@@ -51,7 +51,7 @@ export async function getUserProfile(userId: string): Promise<UserProfile | null
             githubUrl: "",
             skills: ["React", "TypeScript", "Next.js"],
             defaultTemplate: "professional",
-            themePreference: "system",
+            themePreference: "light",
             avatarUrl: auth.currentUser?.photoURL || "",
             updatedAt: serverTimestamp(),
         };

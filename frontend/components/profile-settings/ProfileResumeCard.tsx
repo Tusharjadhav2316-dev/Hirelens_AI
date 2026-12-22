@@ -41,7 +41,7 @@ export default function ProfileResumeCard({
       </div>
 
       {resumes.length === 0 ? (
-        <div className="p-4 rounded-xl bg-slate-50 dark:bg-slate-850 text-center space-y-2 border border-dashed border-slate-200 dark:border-slate-800">
+        <div className="p-4 rounded-xl bg-slate-50 dark:bg-slate-800/60 text-center space-y-2 border border-dashed border-slate-200 dark:border-slate-700">
           <p className="text-xs text-slate-500 dark:text-slate-400">
             No resumes saved yet. Build your first resume to link it as default.
           </p>
@@ -71,7 +71,7 @@ export default function ProfileResumeCard({
                   className={`p-3 rounded-xl border flex items-center justify-between cursor-pointer transition ${
                     isSelected
                       ? "bg-violet-50 dark:bg-violet-950/40 border-violet-400 dark:border-violet-600"
-                      : "bg-slate-50 dark:bg-slate-850 border-slate-200 dark:border-slate-800 hover:border-slate-300"
+                      : "bg-slate-50 dark:bg-slate-800/60 border-slate-200 dark:border-slate-700 hover:border-slate-300 dark:hover:border-slate-600"
                   }`}
                 >
                   <div className="min-w-0 flex-1">
@@ -99,7 +99,7 @@ export default function ProfileResumeCard({
         </div>
       ) : (
         activeResume && (
-          <div className="p-4 rounded-xl bg-slate-50 dark:bg-slate-850 border border-slate-200/80 dark:border-slate-800 space-y-2.5">
+          <div className="p-4 rounded-xl bg-slate-50 dark:bg-slate-800/70 border border-slate-200/80 dark:border-slate-700/80 space-y-2.5">
             <div className="flex items-start justify-between gap-2">
               <div className="min-w-0">
                 <span className="inline-block px-2 py-0.5 rounded-full text-[10px] font-bold bg-violet-100 dark:bg-violet-900/60 text-violet-700 dark:text-violet-300 mb-1">

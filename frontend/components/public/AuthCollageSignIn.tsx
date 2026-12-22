@@ -2,8 +2,7 @@ import Image from "next/image";
 import { 
   Sparkles, 
   Target, 
-  Award,
-  CheckCircle2
+  Award
 } from "lucide-react";
 import ScoreRing from "@/components/common/ScoreRing";
 import MetricBar from "@/components/common/MetricBar";
@@ -34,6 +33,8 @@ export default function AuthCollageSignIn({ className = "" }: AuthCollageSignInP
             src="/images/auth/signin-visual-foundation.jpg"
             alt="Career Platform UI Visual"
             fill
+            sizes="(max-width: 1024px) 100vw, 50vw"
+            priority
             className="object-cover object-center filter blur-[1px]"
           />
           <div className="absolute inset-0 bg-gradient-to-t from-white/90 via-white/50 to-transparent dark:from-slate-900/90 dark:via-slate-900/50" />

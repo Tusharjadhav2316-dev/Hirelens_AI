@@ -66,7 +66,7 @@ export default function ProfileSkillsCard({
 
       {/* Add Skill Input Form */}
       {isAdding && (
-        <div className="flex items-center gap-2 p-2 rounded-xl bg-slate-50 dark:bg-slate-850 border border-violet-300 dark:border-violet-700/80 animate-in fade-in duration-150">
+        <div className="flex items-center gap-2 p-2 rounded-xl bg-slate-50 dark:bg-slate-800/70 border border-violet-300 dark:border-violet-700/80 animate-in fade-in duration-150">
           <input
             type="text"
             value={newSkill}
@@ -100,14 +100,14 @@ export default function ProfileSkillsCard({
       {/* Skill Tags */}
       {skills.length === 0 ? (
         <p className="text-xs text-slate-400 dark:text-slate-500 italic">
-          No skills added yet. Click "+ Add Skill" above to add your competencies.
+          No skills added yet. Click &ldquo;+ Add Skill&rdquo; above to add your competencies.
         </p>
       ) : (
         <div className="flex flex-wrap gap-2">
           {skills.map((skill, index) => (
             <span
               key={index}
-              className="inline-flex items-center gap-1.5 px-3 py-1 rounded-xl text-xs font-semibold bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 border border-slate-200/80 dark:border-slate-750 group hover:border-violet-300 dark:hover:border-violet-700 transition"
+              className="inline-flex items-center gap-1.5 px-3 py-1 rounded-xl text-xs font-semibold bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 border border-slate-200/80 dark:border-slate-700 group hover:border-violet-300 dark:hover:border-violet-700 transition"
             >
               <span>{skill}</span>
               <button
