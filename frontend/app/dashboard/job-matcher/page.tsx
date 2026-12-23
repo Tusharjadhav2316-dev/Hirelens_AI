@@ -443,7 +443,7 @@ export default function JobMatcherPage() {
   }, [overallStatus, providerStatuses]);
 
   return (
-    <div className="max-w-7xl mx-auto px-4 sm:px-6 py-6 sm:py-8 space-y-6">
+    <div className="w-full max-w-7xl mx-auto px-3 py-3.5 sm:px-0 sm:py-0 space-y-4 sm:space-y-6 pb-10">
       {/* 1. Page Header matching Sprint 11 design */}
       <JobSearchHeader
         onTrackApplicationsClick={() => setIsTrackerOpen(true)}

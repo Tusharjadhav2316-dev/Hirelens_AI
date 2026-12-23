@@ -41,7 +41,7 @@ export default function TopHeader({ onMenuClick }: TopHeaderProps) {
   const displayName = user?.displayName || "Tushar Jadhav";
 
   return (
-    <header className="h-16 bg-white/95 dark:bg-slate-900/95 backdrop-blur-md border-b border-slate-200/80 dark:border-slate-800 flex items-center justify-between px-4 sm:px-6 z-20 w-full transition-colors">
+    <header className="h-14 sm:h-16 bg-white/95 dark:bg-slate-900/95 backdrop-blur-md border-b border-slate-200/80 dark:border-slate-800 flex items-center justify-between px-3 sm:px-6 z-20 w-full shrink-0 transition-colors">
       {/* Mobile Menu Button - Left Side */}
       <div className="flex items-center lg:hidden mr-3">
         <button
@@ -60,20 +60,21 @@ export default function TopHeader({ onMenuClick }: TopHeaderProps) {
       </div>
 
       {/* Right Side - Upgrade CTA, Theme, Notifications & User Chip */}
-      <div className="flex items-center gap-2.5 ml-auto">
+      <div className="flex items-center gap-1.5 sm:gap-2.5 ml-auto">
         {/* Upgrade CTA / Active Pro Badge */}
         {isPro ? (
           <Link
             href="/dashboard/settings?tab=subscription"
-            className="hidden sm:inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-emerald-50 dark:bg-emerald-950/60 border border-emerald-200 dark:border-emerald-800 text-emerald-700 dark:text-emerald-300 text-xs font-bold shadow-2xs transition-all hover:bg-emerald-100 dark:hover:bg-emerald-900/60"
+            className="inline-flex items-center gap-1 sm:gap-1.5 px-2.5 sm:px-3 py-1.5 rounded-xl bg-emerald-50 dark:bg-emerald-950/60 border border-emerald-200 dark:border-emerald-800 text-emerald-700 dark:text-emerald-300 text-[11px] sm:text-xs font-bold shadow-2xs transition-all hover:bg-emerald-100 dark:hover:bg-emerald-900/60"
           >
             <Crown className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" />
-            <span>Pro Active</span>
+            <span className="hidden xs:inline">Pro Active</span>
+            <span className="xs:hidden">Pro</span>
           </Link>
         ) : (
           <Link
             href="/pricing"
-            className="hidden sm:inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-gradient-to-r from-indigo-600 to-violet-600 hover:from-indigo-500 hover:to-violet-500 text-white text-xs font-semibold shadow-xs shadow-indigo-500/20 transition-all active:scale-[0.98]"
+            className="inline-flex items-center gap-1 sm:gap-1.5 px-2.5 sm:px-3.5 py-1.5 rounded-xl bg-gradient-to-r from-indigo-600 to-violet-600 hover:from-indigo-500 hover:to-violet-500 text-white text-[11px] sm:text-xs font-semibold shadow-xs shadow-indigo-500/20 transition-all active:scale-[0.98]"
           >
             <Sparkles className="w-3.5 h-3.5 text-indigo-200" />
             <span>Upgrade</span>

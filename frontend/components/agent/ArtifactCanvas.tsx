@@ -71,7 +71,7 @@ export default function ArtifactCanvas({
 
 
     return (
-        <div className="h-full flex flex-col bg-white/90 dark:bg-slate-900/90 rounded-2xl border border-slate-200/80 dark:border-slate-800 p-5 overflow-y-auto custom-scrollbar shadow-xs">
+        <div className="h-full flex flex-col bg-white/95 dark:bg-slate-900/95 sm:rounded-2xl border-0 sm:border sm:border-slate-200/80 dark:sm:border-slate-800 p-3.5 sm:p-5 overflow-y-auto custom-scrollbar shadow-none sm:shadow-xs">
             {/* Artifact Canvas Header matching PDF Page 10 */}
             <div className="flex flex-col md:flex-row md:items-center justify-between pb-3.5 border-b border-slate-200/80 dark:border-slate-800 mb-4 gap-3 flex-shrink-0">
                 <div className="flex items-center gap-2.5">

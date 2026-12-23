@@ -245,7 +245,7 @@ export default function ResumeEditor() {
     };
 
     return (
-        <div className="flex flex-col space-y-4.5 pb-12">
+        <div className="flex flex-col px-2.5 py-3 sm:px-0 sm:py-0 space-y-4 pb-12">
             {/* Hidden component for Print / PDF Export */}
             <div className="hidden">
                 <div ref={printRef} className="w-[794px] min-h-[1123px] bg-white text-slate-900 p-8">
@@ -256,7 +256,7 @@ export default function ResumeEditor() {
             {/* ========================================================= */}
             {/* 1. STYLISH TWO-TONE HIERARCHY HEADER                      */}
             {/* ========================================================= */}
-            <div className="relative flex flex-col md:flex-row md:items-center justify-between gap-4 p-4 sm:p-5 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 shadow-xs">
+            <div className="relative flex flex-col md:flex-row md:items-center justify-between gap-3.5 sm:gap-4 p-3.5 sm:p-5 rounded-xl sm:rounded-2xl bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 shadow-xs">
                 {/* Left: IconTile + Stylish Two-Tone Title + Subtitle + Secondary Script */}
                 <div className="flex items-center gap-3.5">
                     <IconTile icon={FileText} variant="indigo" size="md" />

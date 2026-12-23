@@ -145,8 +145,8 @@ export default function SignupPage() {
       }
       statGrowthLabel="Achieve Career Growth"
     >
-      {/* Centered White Card (Identical Geometry & Light Styling to Sign In) */}
-      <div className="bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 rounded-3xl p-6 sm:p-8 shadow-xl space-y-5">
+      {/* Centered White Card on Desktop / Edge-to-Edge Full App View on Mobile */}
+      <div className="flex-1 sm:flex-initial bg-white dark:bg-slate-900 border-0 sm:border border-slate-200/90 dark:border-slate-800 rounded-none sm:rounded-3xl px-5 py-6 sm:p-8 shadow-none sm:shadow-xl space-y-5">
         {/* Card Header with Centered Logo */}
         <div className="text-center space-y-1.5">
           <div className="flex items-center justify-center gap-2 mb-1">

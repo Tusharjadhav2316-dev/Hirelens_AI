@@ -157,9 +157,9 @@ export default function ConversationPane({
     };
 
     return (
-        <div className="h-full flex flex-col bg-white/90 dark:bg-slate-900/90 rounded-2xl border border-slate-200/80 dark:border-slate-800 shadow-xs overflow-hidden">
+        <div className="h-full flex flex-col bg-white/95 dark:bg-slate-900/95 sm:rounded-2xl border-0 sm:border sm:border-slate-200/80 dark:sm:border-slate-800 shadow-none sm:shadow-xs overflow-hidden">
             {/* Conversation Header matching PDF Page 10 */}
-            <div className="flex items-center justify-between px-5 py-3.5 border-b border-slate-200/80 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-900/60 gap-4 overflow-hidden">
+            <div className="flex items-center justify-between px-3.5 sm:px-5 py-2.5 sm:py-3.5 border-b border-slate-200/80 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-900/60 gap-3 overflow-hidden shrink-0">
                 <div className="flex items-center gap-3 min-w-0">
                     <div className="w-9 h-9 rounded-xl bg-gradient-to-tr from-indigo-600 to-violet-600 flex items-center justify-center text-white font-bold text-sm shadow-xs shadow-indigo-500/20 ring-1 ring-indigo-500/30 shrink-0">
                         <Bot className="w-5 h-5" />

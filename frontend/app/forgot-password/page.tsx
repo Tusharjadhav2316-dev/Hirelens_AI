@@ -335,8 +335,8 @@ export default function ForgotPasswordPage() {
       marketingCollage={<AuthCollageSignIn />}
       statGrowthLabel="Guaranteed Career Privacy"
     >
-      {/* Centered Recovery Card */}
-      <div className="bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 rounded-3xl p-6 sm:p-8 shadow-xl space-y-6">
+      {/* Centered Recovery Card on Desktop / Edge-to-Edge Full App View on Mobile */}
+      <div className="flex-1 sm:flex-initial bg-white dark:bg-slate-900 border-0 sm:border border-slate-200/90 dark:border-slate-800 rounded-none sm:rounded-3xl px-5 py-6 sm:p-8 shadow-none sm:shadow-xl space-y-6">
         {/* Step Indicator */}
         {step !== "success" && (
           <div className="flex items-center justify-between pb-2 border-b border-slate-100 dark:border-slate-800/80">

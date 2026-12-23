@@ -41,7 +41,7 @@ export default function AuthSplitLayout({
   return (
     <div
       className={cn(
-        "min-h-screen flex flex-col bg-slate-50 dark:bg-slate-950 font-sans selection:bg-indigo-500 selection:text-white",
+        "min-h-[100dvh] flex flex-col bg-white sm:bg-slate-50 dark:bg-slate-950 font-sans selection:bg-indigo-500 selection:text-white",
         className
       )}
     >
@@ -49,7 +49,7 @@ export default function AuthSplitLayout({
       <AuthHeader rightAction={headerRightAction} />
 
       {/* 2. Main Two-Column Split Container */}
-      <main className="flex-1 max-w-7xl w-full mx-auto p-4 sm:p-6 lg:p-8 grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-10 items-start justify-center">
+      <main className="flex-1 max-w-7xl w-full mx-auto p-0 sm:p-6 lg:p-8 flex flex-col lg:grid lg:grid-cols-12 gap-0 lg:gap-10 items-stretch lg:items-start justify-start lg:justify-center">
         {/* Left Marketing Region (Visible on lg+) */}
         <div className="hidden lg:flex lg:col-span-7 flex-col space-y-6 pt-1">
           {/* Eyebrow & H1 Header */}
@@ -117,9 +117,9 @@ export default function AuthSplitLayout({
           <AuthStatStrip growthLabel={statGrowthLabel} />
         </div>
 
-        {/* Right Column: Centered Elevated Auth Form Card */}
-        <div className="lg:col-span-5 flex flex-col items-center justify-center w-full">
-          <div className="w-full max-w-[420px] space-y-4">
+        {/* Right Column: Centered Elevated Auth Form Card on Desktop, Full-Screen App Sheet on Mobile */}
+        <div className="lg:col-span-5 flex-1 flex flex-col items-center justify-start sm:justify-center w-full">
+          <div className="w-full sm:max-w-[420px] flex-1 sm:flex-initial flex flex-col space-y-4">
             {children}
           </div>
         </div>

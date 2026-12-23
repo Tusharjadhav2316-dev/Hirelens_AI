@@ -30,6 +30,7 @@ export default function CareerCoachPage() {
   const [attachedFileName, setAttachedFileName] = useState<string | null>(null);
   const [attachedFileText, setAttachedFileText] = useState<string | null>(null);
   const [isRoadmapModalOpen, setIsRoadmapModalOpen] = useState(false);
+  const [mobileView, setMobileView] = useState<"chat" | "topics">("chat");
 
   const fileInputRef = useRef<HTMLInputElement | null>(null);
 
@@ -50,9 +51,13 @@ export default function CareerCoachPage() {
 
   // Handle Coaching Topic Selection (resets state cleanly to Step 1)
   const handleSelectTopic = (topic: CareerCoachTopicConfig) => {
-    if (topic.id === selectedTopicId) return;
+    if (topic.id === selectedTopicId) {
+      setMobileView("chat");
+      return;
+    }
     setSelectedTopicId(topic.id);
     setMessages([]); // Reset conversation context for the newly selected topic
+    setMobileView("chat");
     toast.info(`Coaching focus set to ${topic.name}`);
   };
 
@@ -196,7 +201,7 @@ export default function CareerCoachPage() {
   };
 
   return (
-    <div className="max-w-[1520px] mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-8 space-y-6">
+    <div className="w-full max-w-[1520px] mx-auto px-0 sm:px-0 py-0 flex flex-col h-[calc(100dvh-3.5rem)] lg:h-auto space-y-0 lg:space-y-6">
       {/* Hidden File Input for Attachment */}
       <input
         type="file"
@@ -206,24 +211,62 @@ export default function CareerCoachPage() {
         className="hidden"
       />
 
-      {/* Header */}
-      <CareerCoachHeader
-        activeTopicName={activeTopic.name}
-        onOpenRoadmap={() => setIsRoadmapModalOpen(true)}
-      />
+      {/* Header (Desktop/Tablet full banner) */}
+      <div className="hidden lg:block">
+        <CareerCoachHeader
+          activeTopicName={activeTopic.name}
+          onOpenRoadmap={() => setIsRoadmapModalOpen(true)}
+        />
+      </div>
+
+      {/* Mobile App Bar Switcher (Chat vs Topics) */}
+      <div className="flex lg:hidden items-center gap-1 p-1.5 bg-slate-100/90 dark:bg-slate-900 border-b border-slate-200/80 dark:border-slate-800 shrink-0">
+        <button
+          type="button"
+          onClick={() => setMobileView("chat")}
+          className={`flex-1 py-2 text-xs font-bold rounded-lg transition-all ${
+            mobileView === "chat"
+              ? "bg-white dark:bg-slate-800 text-indigo-600 dark:text-indigo-400 shadow-xs"
+              : "text-slate-600 dark:text-slate-400"
+          }`}
+        >
+          Coach ({activeTopic.name})
+        </button>
+        <button
+          type="button"
+          onClick={() => setMobileView("topics")}
+          className={`flex-1 py-2 text-xs font-bold rounded-lg transition-all ${
+            mobileView === "topics"
+              ? "bg-white dark:bg-slate-800 text-indigo-600 dark:text-indigo-400 shadow-xs"
+              : "text-slate-600 dark:text-slate-400"
+          }`}
+        >
+          Topics & Roadmap
+        </button>
+      </div>
 
       {/* Clean, Wide 2-Column Workspace (Left Topics 28%, Right Hero Workspace 72%) */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-        {/* Left Column: Coaching Topics (3.5 cols on desktop) */}
-        <div className="lg:col-span-4 xl:col-span-3.5 h-[760px]">
+      <div className="flex-1 min-h-0 flex flex-col lg:grid lg:grid-cols-12 lg:gap-6 lg:items-start">
+        {/* Left Column: Coaching Topics */}
+        <div
+          className={`lg:col-span-4 xl:col-span-3.5 lg:h-[760px] ${
+            mobileView === "topics"
+              ? "flex-1 min-h-0 overflow-y-auto p-2.5 sm:p-0"
+              : "hidden lg:block"
+          }`}
+        >
           <CoachingTopicRail
             selectedTopicId={selectedTopicId}
             onSelectTopic={handleSelectTopic}
           />
         </div>
 
-        {/* Right Column: Hero Career Coach Workspace (8.5 cols on desktop) */}
-        <div className="lg:col-span-8 xl:col-span-8.5 flex flex-col h-[760px] bg-white dark:bg-slate-900 rounded-2xl border border-slate-200/80 dark:border-slate-800 shadow-xs overflow-hidden">
+        {/* Right Column: Hero Career Coach Workspace */}
+        <div
+          className={`lg:col-span-8 xl:col-span-8.5 flex-col lg:h-[760px] bg-white dark:bg-slate-900 sm:rounded-2xl border-0 sm:border sm:border-slate-200/80 dark:sm:border-slate-800 shadow-none sm:shadow-xs overflow-hidden ${
+            mobileView === "chat" ? "flex-1 min-h-0 flex" : "hidden lg:flex"
+          }`}
+        >
           {/* Conversation & Hero Roadmap Area */}
           <CareerCoachConversation
             topicName={activeTopic.name}

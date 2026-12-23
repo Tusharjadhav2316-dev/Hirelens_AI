@@ -107,7 +107,7 @@ function InterviewRoomContent() {
     }
 
     return (
-        <div className="min-h-screen bg-slate-950 px-4 py-6">
+        <div className="min-h-[100dvh] bg-slate-950 px-2 py-3 sm:px-4 sm:py-6">
             <InterviewRoom
                 initialSession={session}
                 onDeleteSession={handleDeleteSession}

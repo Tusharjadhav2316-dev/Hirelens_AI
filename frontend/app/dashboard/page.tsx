@@ -150,7 +150,7 @@ export default function DashboardPage() {
   const displayName = user?.displayName ? user.displayName.split(" ")[0] : "User";
 
   return (
-    <div className="space-y-6 pb-12">
+    <div className="px-3 py-3.5 sm:px-0 sm:py-0 space-y-4 sm:space-y-6 pb-10 sm:pb-12">
       {/* 1. Dashboard Header & Greeting Area */}
       <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
         <div>

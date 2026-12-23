@@ -44,7 +44,7 @@ export default function PricingPage() {
     <div className="min-h-screen flex flex-col bg-slate-50 dark:bg-slate-950">
       <PublicNav />
 
-      <main className="flex-1 max-w-6xl w-full mx-auto px-4 sm:px-6 lg:px-8 pt-28 pb-16 space-y-12">
+      <main className="flex-1 max-w-6xl w-full mx-auto px-3 sm:px-6 lg:px-8 pt-20 sm:pt-28 pb-12 sm:pb-16 space-y-8 sm:space-y-12">
         {user && (
           <div>
             <Link

@@ -1,5 +1,6 @@
 import os
 import sys
+import re
 import json
 import pytest
 
@@ -162,6 +163,6 @@ class TestUniversalRoleIntelligenceTool:
             assert validated.target_role == role
             text_dump = json.dumps(res).lower()
             assert "software engineer" not in text_dump
-            assert "coding" not in text_dump
-            assert "git" not in text_dump
-            assert "react" not in text_dump
+            assert not re.search(r"\bcoding\b", text_dump)
+            assert not re.search(r"\bgit\b", text_dump)
+            assert not re.search(r"\breact\b", text_dump)

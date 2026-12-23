@@ -26,7 +26,7 @@ const VerifyPaymentSchema = z
 export async function POST(req: Request) {
   let uid = "";
   try {
-    const decoded = await verifyAuth(req);
+    const decoded = await verifyAuth(req, { checkRevoked: true });
     uid = decoded.uid;
   } catch {
     return NextResponse.json({ error: "Authentication required." }, { status: 401 });

@@ -271,16 +271,16 @@ export default function AgentWorkspacePage() {
     };
 
     return (
-        <div className="h-[calc(100vh-6rem)] flex flex-col overflow-hidden">
-            {/* Desktop 2-Column Layout / Mobile Tabs */}
-            <div className="flex-1 min-h-0 flex flex-col md:flex-row gap-5">
+        <div className="h-[calc(100dvh-3.5rem)] sm:h-[calc(100dvh-7.5rem)] flex flex-col overflow-hidden">
+            {/* Desktop 2-Column Layout / Full-Screen Mobile App Tabs */}
+            <div className="flex-1 min-h-0 flex flex-col md:flex-row gap-0 sm:gap-5">
                 {/* Mobile Tab Controls */}
-                <div className="flex md:hidden items-center p-1 bg-slate-200/80 dark:bg-slate-800/80 rounded-xl mb-2 flex-shrink-0">
+                <div className="flex md:hidden items-center gap-1 p-1.5 bg-slate-100/90 dark:bg-slate-900 border-b border-slate-200/80 dark:border-slate-800 flex-shrink-0">
                     <button
                         onClick={() => setActiveTab("chat")}
                         className={`flex-1 py-2 text-xs font-bold rounded-lg flex items-center justify-center gap-2 transition-all ${
                             activeTab === "chat"
-                                ? "bg-white dark:bg-slate-900 text-indigo-600 dark:text-indigo-400 shadow-xs"
+                                ? "bg-white dark:bg-slate-800 text-indigo-600 dark:text-indigo-400 shadow-xs"
                                 : "text-slate-600 dark:text-slate-400"
                         }`}
                     >
@@ -291,12 +291,12 @@ export default function AgentWorkspacePage() {
                         onClick={() => setActiveTab("canvas")}
                         className={`flex-1 py-2 text-xs font-bold rounded-lg flex items-center justify-center gap-2 transition-all relative ${
                             activeTab === "canvas"
-                                ? "bg-white dark:bg-slate-900 text-indigo-600 dark:text-indigo-400 shadow-xs"
+                                ? "bg-white dark:bg-slate-800 text-indigo-600 dark:text-indigo-400 shadow-xs"
                                 : "text-slate-600 dark:text-slate-400"
                         }`}
                     >
                         <Layers className="w-4 h-4" />
-                        Artifact Canvas
+                        Artifacts{artifacts.length > 0 ? ` (${artifacts.length})` : ""}
                         {artifacts.length > 0 && (
                             <span className="w-2 h-2 rounded-full bg-indigo-500 animate-pulse" />
                         )}
@@ -305,8 +305,8 @@ export default function AgentWorkspacePage() {
 
                 {/* Left Pane: Conversation Interface */}
                 <div
-                    className={`w-full md:w-[45%] lg:w-[44%] shrink-0 min-h-0 min-w-0 ${
-                        activeTab === "chat" ? "block" : "hidden md:block"
+                    className={`w-full md:w-[45%] lg:w-[44%] md:shrink-0 min-h-0 min-w-0 ${
+                        activeTab === "chat" ? "flex-1 flex flex-col" : "hidden md:flex md:flex-col"
                     }`}
                 >
                     <ConversationPane
@@ -325,7 +325,7 @@ export default function AgentWorkspacePage() {
                 {/* Right Pane: Generative UI Artifact Canvas */}
                 <div
                     className={`w-full md:w-[55%] lg:w-[56%] flex-1 min-h-0 min-w-0 ${
-                        activeTab === "canvas" ? "block" : "hidden md:block"
+                        activeTab === "canvas" ? "flex-1 flex flex-col" : "hidden md:flex md:flex-col"
                     }`}
                 >
                     <ArtifactCanvas

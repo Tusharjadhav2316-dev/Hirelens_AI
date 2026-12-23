@@ -1,0 +1,152 @@
+name: HireLens AI CI
+
+on:
+  push:
+    branches: ["main"]
+  pull_request:
+    branches: ["main"]
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  frontend-ci:
+    name: Frontend Lint, Typecheck, Tests & Build
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: frontend
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Verify no secret env files are committed
+        working-directory: .
+        run: |
+          if git ls-files | grep -E '(^|/)(\.env|\.env\.local|\.env\.production)$'; then
+            echo "ERROR: Secret .env file is tracked by git!"
+            exit 1
+          fi
+          test -f firestore.rules
+          test -f firebase.json
+
+      - name: Setup Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: "npm"
+          cache-dependency-path: frontend/package-lock.json
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Run ESLint on core & Sprint 12 modules
+        run: |
+          npx eslint \
+            lib/razorpay.ts \
+            lib/entitlements.ts \
+            lib/razorpayClient.ts \
+            lib/verifyAuth.ts \
+            lib/llmClient.ts \
+            lib/apiRateLimit.ts \
+            lib/profileService.ts \
+            lib/emailService.ts \
+            hooks/useSubscriptionPlan.ts \
+            app/layout.tsx \
+            app/pricing/page.tsx \
+            app/api/razorpay/ \
+            app/api/agent/chat/route.ts \
+            app/api/jobs/search/route.ts \
+            app/api/interview/session/route.ts \
+            app/api/interview/stt/route.ts \
+            app/api/interview/tts/route.ts \
+            app/api/ai-improve/route.ts \
+            app/api/cover-letter/route.ts \
+            app/api/career-coach/route.ts \
+            app/api/jd-refine/route.ts \
+            app/api/ai-insights/route.ts \
+            app/dashboard/settings/page.tsx \
+            app/dashboard/career-coach/page.tsx \
+            components/ThemeProvider.tsx \
+            components/billing/ \
+            components/shell/ \
+            components/public/SocialAuthButtons.tsx \
+            components/public/AuthCollageSignIn.tsx \
+            components/public/AuthHeader.tsx \
+            components/public/PublicFooter.tsx \
+            components/public/PublicNav.tsx \
+            tests/razorpayBillingAndEntitlements.test.ts
+
+      - name: Run TypeScript typecheck
+        run: npx tsc --noEmit
+
+      - name: Run Frontend deterministic unit & contract tests (18 suites)
+        run: |
+          SUITES=(
+            "tests/razorpayBillingAndEntitlements.test.ts"
+            "tests/jobProviderAdapters.test.ts"
+            "tests/jobOrchestrator.test.ts"
+            "tests/jobQuotaReliability.test.ts"
+            "tests/jobSearchApiAndUi.test.ts"
+            "tests/jobResultCard.test.ts"
+            "tests/interviewConfigValidation.test.ts"
+            "tests/interviewSessionApi.test.ts"
+            "tests/interviewAnswerEndpoint.test.ts"
+            "tests/interviewCompanyConfig.test.ts"
+            "tests/interviewReportRendering.test.ts"
+            "tests/interviewDay14AcceptanceMatrix.test.ts"
+            "tests/interviewSttRoute.test.ts"
+            "tests/interviewTtsRoute.test.ts"
+            "tests/aptitudeGradingAndUi.test.ts"
+            "tests/optimizerSafety.test.ts"
+            "tests/careerCoachSafety.test.ts"
+            "tests/internalAuth.test.ts"
+          )
+          for suite in "${SUITES[@]}"; do
+            echo "Running $suite..."
+            npx --yes tsx "$suite"
+          done
+
+      - name: Build Next.js production bundle
+        env:
+          NEXT_PUBLIC_FIREBASE_API_KEY: "ci-placeholder-api-key"
+          NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN: "hirelens-ci.firebaseapp.com"
+          NEXT_PUBLIC_FIREBASE_PROJECT_ID: "hirelens-ci"
+          NEXT_PUBLIC_FIREBASE_STORAGE_BUCKET: "hirelens-ci.appspot.com"
+          NEXT_PUBLIC_FIREBASE_MESSAGING_SENDER_ID: "000000000000"
+          NEXT_PUBLIC_FIREBASE_APP_ID: "1:000000000000:web:ciplaceholder"
+          NEXT_PUBLIC_RAZORPAY_KEY_ID: "rzp_test_ci_placeholder"
+        run: npx next build --webpack
+
+  agent-service-ci:
+    name: Agent Service Python Tests
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: agent-service
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Python 3.11
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: "pip"
+          cache-dependency-path: agent-service/requirements.txt
+
+      - name: Install Python dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt
+
+      - name: Run agent-service pytest suite (offline deterministic mode)
+        env:
+          INTERNAL_AGENT_JWT_SECRET: "ci-internal-agent-jwt-secret-minimum-32-chars"
+          OPENROUTER_API_KEY: ""
+          GROQ_API_KEY: ""
+          GEMINI_API_KEY: ""
+        run: pytest tests/ -q --tb=short

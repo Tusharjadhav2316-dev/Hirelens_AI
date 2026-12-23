@@ -17,7 +17,7 @@ export default function DashboardLayout({
 
   return (
     <ProtectedRoute>
-      <div className="flex h-screen overflow-hidden bg-slate-50 dark:bg-slate-950">
+      <div className="flex h-[100dvh] overflow-hidden bg-slate-50 dark:bg-slate-950">
         {/* Fixed Sidebar */}
         <Sidebar
           isOpen={isSidebarOpen}
@@ -36,10 +36,10 @@ export default function DashboardLayout({
           {/* Top Header */}
           <TopHeader onMenuClick={() => setIsSidebarOpen(true)} />
 
-          {/* Scrollable Page Content */}
-          <main className="flex-1 overflow-y-auto bg-slate-50/50 dark:bg-slate-950 p-4 sm:p-6 lg:p-8">
+          {/* Scrollable Page Content - Edge-to-edge full width on mobile, padded workspace on desktop */}
+          <main className="flex-1 overflow-y-auto overflow-x-hidden bg-white sm:bg-slate-50/50 dark:bg-slate-950 p-0 sm:p-6 lg:p-8">
             <ResumeProvider>
-              <div className="mx-auto max-w-7xl h-full">
+              <div className="mx-auto max-w-7xl min-h-full sm:h-full">
                 {children}
               </div>
             </ResumeProvider>

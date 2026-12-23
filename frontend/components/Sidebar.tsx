@@ -62,12 +62,12 @@ export default function Sidebar({
       {/* Sidebar Container */}
       <aside
         className={cn(
-          "fixed inset-y-0 left-0 z-50 flex flex-col bg-white dark:bg-slate-900 border-r border-slate-200/80 dark:border-slate-800 transition-all duration-200 ease-in-out",
+          "fixed inset-y-0 left-0 z-50 flex flex-col h-[100dvh] bg-white dark:bg-slate-900 border-r border-slate-200/80 dark:border-slate-800 transition-all duration-200 ease-in-out",
           // Mobile state
           isOpen ? "translate-x-0 shadow-2xl" : "-translate-x-full lg:translate-x-0",
           // Desktop collapsed vs expanded width
           isCollapsed ? "lg:w-20" : "lg:w-64",
-          "w-64"
+          "w-[min(82vw,18rem)] sm:w-64"
         )}
       >
         {/* Logo Lockup & Desktop Collapse Button */}

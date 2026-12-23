@@ -1,0 +1,78 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    // User profile root document — owner read/write, excluding protected server-billing fields
+    match /users/{userId} {
+      allow read: if isOwner(userId);
+      allow create: if isOwner(userId)
+        && !("plan" in request.resource.data)
+        && !("subscription" in request.resource.data);
+      allow update: if isOwner(userId)
+        && !request.resource.data.diff(resource.data).affectedKeys().hasAny(["plan", "subscription"]);
+      allow delete: if isOwner(userId);
+
+      // User resume/ATS/cover-letter history — client SDK read/write scoped to owner
+      match /history/{historyId} {
+        allow read, write: if isOwner(userId);
+      }
+
+      // Subscription & Pro Pass entitlements — server-authoritative via Admin SDK only
+      match /subscription/{docId} {
+        allow read: if isOwner(userId);
+        allow write: if false;
+      }
+
+      // Daily/weekly rate-limit & quota counters — server-authoritative only
+      match /agentUsage/{docId} {
+        allow read: if isOwner(userId);
+        allow write: if false;
+      }
+
+      match /jobSearchUsage/{docId} {
+        allow read: if isOwner(userId);
+        allow write: if false;
+      }
+
+      // Interview Trainer sessions — server-authoritative writes; answerKeys permanently blocked
+      match /interviewTrainerSessions/{sessionId} {
+        allow read: if isOwner(userId);
+        allow write: if false;
+
+        match /private/{docId} {
+          allow read, write: if false;
+        }
+      }
+    }
+
+    // Server-only operational collections
+    match /password_reset_otps/{docId} {
+      allow read, write: if false;
+    }
+
+    match /razorpay_events/{eventId} {
+      allow read, write: if false;
+    }
+
+    match /jobSearchCache/{docId} {
+      allow read, write: if false;
+    }
+
+    match /providerQuotas/{docId} {
+      allow read, write: if false;
+    }
+
+    // Deny all other paths by default
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}

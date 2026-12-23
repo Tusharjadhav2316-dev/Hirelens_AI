@@ -27,7 +27,7 @@ export async function POST(req: Request) {
   let email = "";
   let name = "";
   try {
-    const decoded = await verifyAuth(req);
+    const decoded = await verifyAuth(req, { checkRevoked: true });
     uid = decoded.uid;
     email = typeof decoded.email === "string" ? decoded.email : "";
     name = typeof decoded.name === "string" ? decoded.name : "";
