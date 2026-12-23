@@ -2,6 +2,7 @@ import crypto from "crypto";
 import { NextResponse } from "next/server";
 import { verifyAuth } from "@/lib/verifyAuth";
 import { checkAndConsumePlanQuota, planLimitExceededResponse } from "@/lib/entitlements";
+import { fetchWithUpstreamRetry, formatUpstreamErrorLog } from "@/lib/agentProxyUtils";
 
 /**
  * Generates a signed HS256 JWT for internal service-to-service authentication.
@@ -76,47 +77,58 @@ export async function POST(req: Request) {
         return NextResponse.json({ error: "Invalid request payload." }, { status: 400 });
     }
 
-    // 6. Upstream proxy request with timeout safety (15 seconds)
-    const controller = new AbortController();
-    const timeoutId = setTimeout(() => controller.abort(), 120000);
-
+    // 6. Upstream proxy request with bounded retry on transient 429/503 & 120s timeout
+    const targetUrl = `${agentServiceUrl.replace(/\/$/, "")}/chat`;
     let upstreamResponse: Response;
     try {
-        const targetUrl = `${agentServiceUrl.replace(/\/$/, "")}/chat`;
-        upstreamResponse = await fetch(targetUrl, {
-            method: "POST",
-            headers: {
-                "Content-Type": "application/json",
-                "X-Internal-Auth": internalJwt,
+        upstreamResponse = await fetchWithUpstreamRetry(
+            targetUrl,
+            {
+                method: "POST",
+                headers: {
+                    "Content-Type": "application/json",
+                    "Accept": "application/x-ndjson, application/json",
+                    "User-Agent": "HireLens-Frontend/1.0",
+                    "X-Internal-Auth": internalJwt,
+                },
+                body: requestBodyText || "{}",
             },
-            body: requestBodyText || "{}",
-            signal: controller.signal,
-        });
+            { maxAttempts: 3, timeoutMs: 120000 }
+        );
     } catch (networkError: unknown) {
-        clearTimeout(timeoutId);
         const err = networkError as { name?: string; message?: string };
         const isAbort = err?.name === "AbortError";
         console.error(
             "Agent Service Proxy Connection Error:",
-            isAbort ? "Request timed out after 15s" : err?.message || "Unknown network error"
+            isAbort ? "Request timed out after 120s" : err?.message || "Unknown network error"
         );
         return NextResponse.json(
             { error: "Agent service is currently unavailable." },
             { status: 502 }
         );
-    } finally {
-        clearTimeout(timeoutId);
     }
 
-    // 7. Check for upstream HTTP error responses
+    // 7. Check for upstream HTTP error responses with safe diagnostic details
     if (!upstreamResponse.ok) {
-        console.error(
-            `Agent service returned upstream HTTP error: status ${upstreamResponse.status}`
-        );
-        return NextResponse.json(
-            { error: "Agent service returned an error response." },
-            { status: upstreamResponse.status >= 400 && upstreamResponse.status < 600 ? upstreamResponse.status : 502 }
-        );
+        const rawErrBody = await upstreamResponse.text().catch(() => "");
+        console.error(formatUpstreamErrorLog(targetUrl, upstreamResponse, rawErrBody));
+
+        const status =
+            upstreamResponse.status >= 400 && upstreamResponse.status < 600
+                ? upstreamResponse.status
+                : 502;
+        const retryAfter = upstreamResponse.headers.get("retry-after");
+        const headers: Record<string, string> = {};
+        if (retryAfter) {
+            headers["Retry-After"] = retryAfter;
+        }
+
+        const errorMessage =
+            status === 429
+                ? "AI Agent service is temporarily busy (upstream rate limit 429). Please wait a few seconds and try again."
+                : "Agent service returned an error response.";
+
+        return NextResponse.json({ error: errorMessage }, { status, headers });
     }
 
     if (!upstreamResponse.body) {

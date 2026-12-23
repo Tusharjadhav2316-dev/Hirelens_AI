@@ -348,26 +348,35 @@ export function createHttpPythonClient(): PythonInterviewClient {
   const baseUrl = () => (process.env.AGENT_SERVICE_URL || "http://127.0.0.1:8000").replace(/\/$/, "");
 
   const postWithTimeout = async <T>(uid: string, path: string, body: unknown): Promise<T> => {
-    const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), 90000);
-    try {
-      const res = await fetch(`${baseUrl()}${path}`, {
+    const { fetchWithUpstreamRetry, formatUpstreamErrorLog } = await import("./agentProxyUtils");
+    const targetUrl = `${baseUrl()}${path}`;
+    const res = await fetchWithUpstreamRetry(
+      targetUrl,
+      {
         method: "POST",
-        headers: getHeaders(uid),
+        headers: {
+          ...getHeaders(uid),
+          "User-Agent": "HireLens-Frontend/1.0",
+        },
         body: JSON.stringify(body),
-        signal: controller.signal,
-      });
-      if (!res.ok) {
-        const errData = await res.json().catch(() => ({}));
-        throw new PythonClientHttpError(
-          res.status,
-          errData?.detail || errData?.error || `Python ${path} HTTP ${res.status}`
-        );
+      },
+      { maxAttempts: 3, timeoutMs: 90000 }
+    );
+    if (!res.ok) {
+      const rawText = await res.text().catch(() => "");
+      console.error(formatUpstreamErrorLog(targetUrl, res, rawText));
+      let errData: { detail?: string; error?: string } = {};
+      try {
+        errData = JSON.parse(rawText);
+      } catch {
+        errData = {};
       }
-      return (await res.json()) as T;
-    } finally {
-      clearTimeout(timer);
+      throw new PythonClientHttpError(
+        res.status,
+        errData?.detail || errData?.error || `Python ${path} HTTP ${res.status}`
+      );
     }
+    return (await res.json()) as T;
   };
 
   return {

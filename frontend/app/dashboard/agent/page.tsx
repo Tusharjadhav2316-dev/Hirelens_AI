@@ -247,7 +247,7 @@ export default function AgentWorkspacePage() {
                     m.id === assistantMsgId
                         ? {
                               ...m,
-                              text: m.text || "An error occurred while executing the request.",
+                              text: m.text || errorMsg || "An error occurred while executing the request.",
                               isStreaming: false,
                               error: true,
                           }
