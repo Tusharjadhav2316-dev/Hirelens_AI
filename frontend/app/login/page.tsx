@@ -4,7 +4,12 @@ import { useState } from "react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import * as z from "zod";
-import { signInWithEmailAndPassword } from "firebase/auth";
+import {
+  browserLocalPersistence,
+  browserSessionPersistence,
+  setPersistence,
+  signInWithEmailAndPassword,
+} from "firebase/auth";
 import { auth } from "@/lib/firebase";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
@@ -31,7 +36,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 
 const loginSchema = z.object({
-  email: z.string().email({ message: "Please enter a valid email address." }),
+  email: z.string().trim().email({ message: "Please enter a valid email address." }),
   password: z.string().min(6, { message: "Password must be at least 6 characters." }),
 });
 
@@ -81,21 +86,32 @@ export default function LoginPage() {
 
   const onSubmit = async (data: LoginFormValues) => {
     setError(null);
+    const normalizedEmail = data.email.trim();
     try {
-      await signInWithEmailAndPassword(auth, data.email, data.password);
+      await setPersistence(
+        auth,
+        rememberMe ? browserLocalPersistence : browserSessionPersistence
+      );
+      await signInWithEmailAndPassword(auth, normalizedEmail, data.password);
       router.push("/dashboard/agent");
-    } catch (err: any) {
-      console.error("Login error:", err);
+    } catch (err: unknown) {
+      const firebaseErr = err as { code?: string; message?: string };
+      const code = firebaseErr?.code;
       if (
-        err?.code === "auth/invalid-credential" || 
-        err?.code === "auth/user-not-found" || 
-        err?.code === "auth/wrong-password"
+        code === "auth/invalid-credential" ||
+        code === "auth/user-not-found" ||
+        code === "auth/wrong-password"
       ) {
-        setError("Invalid email or password. Please check your credentials.");
-      } else if (err?.code === "auth/too-many-requests") {
-        setError("Too many attempts. Please try again in a few minutes.");
+        console.warn("Sign-in rejected:", code);
+        setError(
+          "Incorrect email or password. If you originally signed up with Google or GitHub, use those buttons below or click Forgot password to set a password."
+        );
+      } else if (code === "auth/too-many-requests") {
+        console.warn("Sign-in rate-limited:", code);
+        setError("Too many attempts. Please wait a few minutes or reset your password.");
       } else {
-        setError(err?.message || "Invalid email or password. Please try again.");
+        console.error("Unexpected login error:", err);
+        setError(firebaseErr?.message || "Unable to sign in right now. Please try again.");
       }
     }
   };

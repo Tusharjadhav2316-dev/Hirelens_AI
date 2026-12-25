@@ -34,8 +34,8 @@ import { Label } from "@/components/ui/label";
 
 const signupSchema = z
   .object({
-    fullName: z.string().min(2, { message: "Full name must be at least 2 characters." }),
-    email: z.string().email({ message: "Please enter a valid email address." }),
+    fullName: z.string().trim().min(2, { message: "Full name must be at least 2 characters." }),
+    email: z.string().trim().email({ message: "Please enter a valid email address." }),
     password: z.string().min(6, { message: "Password must be at least 6 characters." }),
     confirmPassword: z.string().min(6, { message: "Please confirm your password." }),
     termsAccepted: z.boolean().refine((val) => val === true, {
@@ -103,29 +103,36 @@ export default function SignupPage() {
 
   const onSubmit = async (data: SignupFormValues) => {
     setError(null);
+    const normalizedEmail = data.email.trim();
     try {
       const userCredential = await createUserWithEmailAndPassword(
         auth,
-        data.email,
+        normalizedEmail,
         data.password
       );
 
       // Save display name to Firebase user profile
       if (userCredential.user) {
         await updateProfile(userCredential.user, {
-          displayName: data.fullName,
+          displayName: data.fullName.trim(),
         });
       }
 
       router.push("/dashboard/agent");
-    } catch (err: any) {
-      console.error("Signup error:", err);
-      if (err?.code === "auth/email-already-in-use") {
-        setError("This email address is already registered. Please sign in.");
-      } else if (err?.code === "auth/weak-password") {
+    } catch (err: unknown) {
+      const firebaseErr = err as { code?: string; message?: string };
+      const code = firebaseErr?.code;
+      if (code === "auth/email-already-in-use") {
+        console.warn("Signup rejected:", code);
+        setError(
+          "This email is already registered (via Email, Google, or GitHub). Please sign in or use Forgot password."
+        );
+      } else if (code === "auth/weak-password") {
+        console.warn("Signup rejected:", code);
         setError("Password is too weak. Please use at least 6 characters.");
       } else {
-        setError(err?.message || "Failed to create account. Please try again.");
+        console.error("Signup error:", err);
+        setError(firebaseErr?.message || "Failed to create account. Please try again.");
       }
     }
   };

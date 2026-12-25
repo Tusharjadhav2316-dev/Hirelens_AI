@@ -117,7 +117,11 @@ export default function SocialAuthButtons({
         await signInWithRedirect(auth, provider);
         return;
       }
-      console.error(`${providerLabel} sign in error:`, err);
+      if (code === "auth/popup-closed-by-user" || code === "auth/cancelled-popup-request") {
+        console.warn(`${providerLabel} sign-in popup dismissed:`, code);
+      } else {
+        console.error(`${providerLabel} sign in error:`, err);
+      }
       const msg = getOAuthErrorMessage(err, providerLabel);
       if (onError) onError(msg);
       else toast.error(msg);
